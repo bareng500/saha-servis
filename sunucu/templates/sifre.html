@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_makro.html" import csrf %}
+{% block icerik %}
+<div class="row justify-content-center"><div class="col-md-5">
+  <div class="card kart"><div class="card-body">
+    <h1 class="h5 mb-3">Şifre değiştir</h1>
+    <form method="post">{{ csrf() }}
+      <div class="mb-2"><label class="form-label">Mevcut şifre</label><input type="password" name="mevcut" class="form-control" required></div>
+      <div class="mb-2"><label class="form-label">Yeni şifre (en az 8 karakter)</label><input type="password" name="yeni" class="form-control" minlength="8" required></div>
+      <div class="mb-3"><label class="form-label">Yeni şifre (tekrar)</label><input type="password" name="yeni2" class="form-control" minlength="8" required></div>
+      <button class="btn btn-primary">Kaydet</button>
+    </form>
+  </div></div>
+</div></div>
+{% endblock %}

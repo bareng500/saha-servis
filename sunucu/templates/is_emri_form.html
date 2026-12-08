@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% from "_makro.html" import csrf %}
+{% block icerik %}
+<div class="d-flex align-items-center mb-3">
+  <h1 class="h4 mb-0">{% if yeni %}Yeni iş emri{% else %}{{ ie.no }} düzenle{% endif %}</h1>
+  <a href="{{ url_for('is_emri_detay', ie_id=ie.id) if not yeni else url_for('is_emirleri') }}" class="btn btn-sm btn-outline-secondary ms-auto">Geri</a>
+</div>
+<div class="card kart"><div class="card-body">
+<form method="post">{{ csrf() }}
+  <div class="row g-3">
+    <div class="col-md-6">
+      <label class="form-label">Müşteri <span class="text-danger">*</span></label>
+      <select name="musteri_id" id="musteri" class="form-select" required {% if not yeni %}disabled{% endif %}>
+        <option value="">Seçin…</option>
+        {% for m in musteriler %}<option value="{{ m.id }}" data-adres="{{ m.adres or '' }}" {% if ie.musteri_id|string == m.id|string %}selected{% endif %}>{{ m.ad }}</option>{% endfor %}
+      </select>
+      {% if yeni %}<div class="form-text"><a href="{{ url_for('musteri_form') }}">Yeni müşteri ekle</a></div>{% endif %}
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">Varlık / cihaz</label>
+      <select name="varlik_id" id="varlik" class="form-select" data-secili="{{ ie.varlik_id or '' }}"><option value="">—</option></select>
+    </div>
+    {% if yeni %}
+    <div class="col-md-6">
+      <label class="form-label">Olay türü</label>
+      <select name="olay_turu_id" id="olay" class="form-select">
+        <option value="">— (görev listesi olmadan)</option>
+        {% for o in olaylar %}<option value="{{ o.id }}">{{ o.ad }}</option>{% endfor %}
+      </select>
+      <div class="form-text">Olay türü seçilirse görev listesi, tahmini süre, gerekli yetkinlik ve tahmini parçalar oradan gelir.</div>
+    </div>
+    {% endif %}
+    <div class="col-md-{{ 6 if yeni else 12 }}">
+      <label class="form-label">Özet {% if not yeni %}<span class="text-danger">*</span>{% endif %}</label>
+      <input name="ozet" id="ozet" class="form-control" value="{{ ie.ozet or '' }}" {% if not yeni %}required{% endif %} placeholder="Boş bırakılırsa olay türünün adı">
+    </div>
+    <div class="col-12">
+      <label class="form-label">Açıklama / müşteri şikâyeti</label>
+      <textarea name="aciklama" class="form-control" rows="3">{{ ie.aciklama or '' }}</textarea>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">Öncelik</label>
+      <select name="oncelik" class="form-select">
+        {% for k, v in ONCELIK.items() %}<option value="{{ k }}" {% if ie.oncelik == k %}selected{% endif %}>{{ v[0] }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">Tahmini süre (dk)</label>
+      <input name="tahmini_sure_dk" id="sure" type="number" min="5" max="1440" step="5" class="form-control" value="{{ ie.tahmini_sure_dk or '' }}" placeholder="60">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">Gerekli yetkinlik</label>
+      <select name="yetkinlik_id" id="yetkinlik" class="form-select">
+        <option value="">—</option>
+        {% for y in yetkinlikler %}<option value="{{ y.id }}" {% if ie.yetkinlik_id|string == y.id|string %}selected{% endif %}>{{ y.ad }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">Müşterinin tercih ettiği gün</label>
+      <input name="tercih_tarihi" type="date" class="form-control" value="{{ ie.tercih_tarihi or '' }}">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">SLA son tarih</label>
+      <input name="son_tarih" type="datetime-local" class="form-control" value="{{ ie.son_tarih or '' }}">
+      {% if yeni %}<div class="form-text">Boşsa önceliğe göre hesaplanır.</div>{% endif %}
+    </div>
+    <div class="col-md-9">
+      <label class="form-label">Servis adresi</label>
+      <input name="adres" id="adres" class="form-control" value="{{ ie.adres or '' }}" placeholder="Boşsa müşteri adresi">
+    </div>
+    <div class="col-md-3"><label class="form-label">Enlem</label><input name="enlem" class="form-control" inputmode="decimal" value="{{ ie.enlem if ie.enlem is not none else '' }}" placeholder="Boşsa müşteri konumu"></div>
+    <div class="col-md-3"><label class="form-label">Boylam</label><input name="boylam" class="form-control" inputmode="decimal" value="{{ ie.boylam if ie.boylam is not none else '' }}"></div>
+    {% if not yeni %}<input type="hidden" name="musteri_id" value="{{ ie.musteri_id }}">{% endif %}
+  </div>
+  <div class="mt-4 d-flex gap-2">
+    <button class="btn btn-primary">Kaydet</button>
+    {% if yeni %}<button class="btn btn-outline-primary" name="sonra" value="planla">Kaydet ve planlama panosuna git</button>{% endif %}
+  </div>
+</form>
+</div></div>
+{% endblock %}
+{% block js %}
+<script>
+(function () {
+  const varliklar = {{ varliklar|tojson }};
+  const olaylar = {{ olaylar|tojson }};
+  const musteri = document.getElementById('musteri'), varlik = document.getElementById('varlik');
+  function varliklariDoldur() {
+    const secili = varlik.dataset.secili;
+    varlik.innerHTML = '<option value="">—</option>';
+    varliklar.filter(v => String(v.musteri_id) === musteri.value).forEach(v => {
+      const o = new Option(v.ad + (v.seri_no ? ' (' + v.seri_no + ')' : ''), v.id);
+      if (String(v.id) === secili) o.selected = true;
+      varlik.add(o);
+    });
+  }
+  musteri.addEventListener('change', () => { varlik.dataset.secili = ''; varliklariDoldur(); });
+  varliklariDoldur();
+  const olay = document.getElementById('olay');
+  if (olay) olay.addEventListener('change', () => {
+    const o = olaylar.find(x => String(x.id) === olay.value);
+    if (!o) return;
+    document.getElementById('sure').value = o.tahmini_sure_dk;
+    if (o.yetkinlik_id) document.getElementById('yetkinlik').value = o.yetkinlik_id;
+    if (!document.getElementById('ozet').value) document.getElementById('ozet').placeholder = o.ad;
+  });
+})();
+</script>
+{% endblock %}

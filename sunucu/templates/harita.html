@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Harita · Saha Servis{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
+{% block icerik %}
+<div class="d-flex align-items-center gap-2 mb-3">
+  <h1 class="h4 mb-0">Saha haritası</h1>
+  <form class="ms-3"><input type="date" name="tarih" value="{{ gun }}" class="form-control form-control-sm" onchange="this.form.submit()"></form>
+  <span class="small text-muted ms-auto">Kare: teknisyenin son bildirdiği konum · Daire: o günün işleri (gri: planlanmamış)</span>
+</div>
+<div id="harita" class="rounded border kart" style="height: calc(100vh - 190px)"></div>
+{% endblock %}
+{% block js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+  const teknisyenler = {{ teknisyenler|tojson }};
+  const isler = {{ isler|tojson }};
+  const detay = "{{ url_for('is_emri_detay', ie_id=0) }}";
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const h = L.map('harita').setView([39.0, 35.0], 6);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(h);
+  const sinir = [];
+  isler.forEach((i) => {
+    const renk = i.durum === 'planlanmadi' ? '#6c757d' : (i.renk || '#0d6efd');
+    L.circleMarker([i.enlem, i.boylam], {radius: i.oncelik === 'acil' ? 10 : 7, color: renk, fillColor: renk, fillOpacity: i.durum === 'tamamlandi' ? .3 : .8})
+      .bindPopup('<a href="' + detay.replace(/\/0$/, '/' + i.id) + '"><b>' + esc(i.no) + '</b></a><br>' + esc(i.musteri) + '<br>' + esc(i.ozet) +
+                 '<br><small>' + esc(i.teknisyen || 'Atanmadı') + '</small>').addTo(h);
+    sinir.push([i.enlem, i.boylam]);
+  });
+  teknisyenler.forEach((t) => {
+    const ikon = L.divIcon({className: '', html: '<div style="width:16px;height:16px;border:2px solid #fff;box-shadow:0 0 3px #000;background:' + esc(t.renk) + '"></div>', iconSize: [16, 16]});
+    L.marker([t.son_enlem, t.son_boylam], {icon: ikon}).bindPopup('<b>' + esc(t.ad) + '</b><br><small>' + esc((t.son_konum_zamani || '').replace('T', ' ')) + '</small>').addTo(h);
+    sinir.push([t.son_enlem, t.son_boylam]);
+  });
+  if (sinir.length) h.fitBounds(sinir, {padding: [40, 40], maxZoom: 14});
+})();
+</script>
+{% endblock %}

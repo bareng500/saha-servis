@@ -1,0 +1,270 @@
+{% extends "base.html" %}
+{% from "_makro.html" import ie_rozet, r_rozet, oncelik, son_tarih, csrf %}
+{% block title %}{{ ie.no }} · Saha Servis{% endblock %}
+{% block icerik %}
+{% set acik = ie.durum in ('planlanmadi', 'planlandi', 'devam') %}
+{% set duzenlenebilir = ie.durum not in ('kapandi', 'iptal') %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  <h1 class="h4 mb-0 mono">{{ ie.no }}</h1>
+  {{ ie_rozet(ie.durum) }} {{ oncelik(ie.oncelik) }}
+  <span class="text-muted">{{ ie.ozet }}</span>
+  <div class="ms-auto d-flex gap-2">
+    {% if acik %}<a href="{{ url_for('is_emri_duzenle', ie_id=ie.id) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i> Düzenle</a>{% endif %}
+    <a href="{{ url_for('servis_formu', ie_id=ie.id) }}" target="_blank" class="btn btn-sm btn-outline-secondary"><i class="bi bi-printer"></i> Servis formu</a>
+    {% if ie.durum == 'tamamlandi' %}<button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#kapatModal"><i class="bi bi-check2-all"></i> Kapat</button>{% endif %}
+    {% if acik %}<button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#iptalModal">İptal et</button>{% endif %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- Sol: bilgiler -->
+  <div class="col-lg-4">
+    <div class="card kart mb-3"><div class="card-body small">
+      <dl class="row mb-0">
+        <dt class="col-5">Müşteri</dt><dd class="col-7"><a href="{{ url_for('musteri_detay', musteri_id=ie.musteri_id) }}">{{ ie.musteri }}</a>
+          {% if ie.yetkili or ie.musteri_tel %}<div class="text-muted">{{ ie.yetkili or '' }} {{ ie.musteri_tel or '' }}</div>{% endif %}</dd>
+        <dt class="col-5">Varlık</dt><dd class="col-7">{% if ie.varlik_id %}<a href="{{ url_for('varlik_detay', varlik_id=ie.varlik_id) }}">{{ ie.varlik }}</a>{% if ie.seri_no %} <span class="text-muted">({{ ie.seri_no }})</span>{% endif %}{% else %}—{% endif %}</dd>
+        <dt class="col-5">Olay türü</dt><dd class="col-7">{{ ie.olay_turu or '—' }}</dd>
+        {% if ie.anlasma %}<dt class="col-5">Anlaşma</dt><dd class="col-7">{{ ie.anlasma }}</dd>{% endif %}
+        <dt class="col-5">Yetkinlik</dt><dd class="col-7">{{ ie.yetkinlik or '—' }}</dd>
+        <dt class="col-5">Tahmini süre</dt><dd class="col-7">{{ ie.tahmini_sure_dk|sure }}</dd>
+        <dt class="col-5">Tercih edilen gün</dt><dd class="col-7">{{ ie.tercih_tarihi|tarih or '—' }}</dd>
+        <dt class="col-5">SLA son tarih</dt><dd class="col-7">{{ son_tarih(ie) }}</dd>
+        <dt class="col-5">Adres</dt><dd class="col-7">{{ ie.adres or '—' }}
+          {% if ie.enlem is not none %}<div><a target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat={{ ie.enlem }}&mlon={{ ie.boylam }}#map=17/{{ ie.enlem }}/{{ ie.boylam }}">Haritada aç</a></div>{% endif %}</dd>
+        {% if ie.harici_id %}<dt class="col-5">Harici kod</dt><dd class="col-7 mono">{{ ie.harici_id }}</dd>{% endif %}
+        <dt class="col-5">Açılış</dt><dd class="col-7">{{ ie.olusturma|tarih }} · {{ ie.olusturan }}</dd>
+        {% if ie.tamamlanma %}<dt class="col-5">Tamamlanma</dt><dd class="col-7">{{ ie.tamamlanma|tarih }}</dd>{% endif %}
+      </dl>
+      {% if ie.aciklama %}<hr><div style="white-space:pre-wrap">{{ ie.aciklama }}</div>{% endif %}
+      {% if ie.kapanis_notu %}<hr><strong>{{ 'İptal nedeni' if ie.durum == 'iptal' else 'Kapanış notu' }}:</strong> {{ ie.kapanis_notu }}{% endif %}
+    </div></div>
+
+    <div class="card kart mb-3">
+      <div class="card-header bg-white"><strong>Müşteri imzası</strong></div>
+      <div class="card-body">
+        {% if ie.imza_svg %}
+          <svg viewBox="0 0 1000 400" class="w-100 border rounded bg-white" style="max-height:160px">
+            <path d="{{ ie.imza_svg }}" fill="none" stroke="#111" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <div class="small text-muted mt-1">{{ ie.imza_adi }} · {{ ie.imza_zamani|tarih }}</div>
+        {% else %}<div class="text-muted small">Teknisyen işi bitirirken mobil uygulamada müşteriye imzalatır.</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="card kart">
+      <div class="card-header bg-white"><strong>Tutar</strong> <span class="small text-muted">(kullanılan parça ve hizmetler)</span></div>
+      <div class="card-body small">
+        <div class="d-flex"><span>Ara toplam</span><span class="ms-auto num">{{ tutar.ara_toplam|para }} {{ PB }}</span></div>
+        <div class="d-flex"><span>KDV</span><span class="ms-auto num">{{ tutar.kdv|para }} {{ PB }}</span></div>
+        <div class="d-flex fw-semibold"><span>Toplam</span><span class="ms-auto num">{{ tutar.toplam|para }} {{ PB }}</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sağ: randevular, görevler, ürünler, notlar -->
+  <div class="col-lg-8">
+    <div class="card kart mb-3" id="randevular">
+      <div class="card-header bg-white"><strong>Randevular</strong></div>
+      <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Teknisyen</th><th>Plan</th><th>Durum</th><th>Gerçekleşen</th><th></th></tr></thead>
+        <tbody>
+        {% for r in randevular %}
+          <tr>
+            <td><span class="renk-nokta" style="background:{{ r.renk }}"></span> {{ r.teknisyen }}</td>
+            <td class="small">{{ r.baslangic|tarih }}–{{ r.bitis|saat }}</td>
+            <td>{{ r_rozet(r.durum) }}</td>
+            <td class="small text-muted">
+              {% if r.yola_cikis %}Yola çıkış {{ r.yola_cikis|saat }}<br>{% endif %}
+              {% if r.ise_baslama %}Başlama {{ r.ise_baslama|saat }}{% endif %}{% if r.bitirme %} · Bitiş {{ r.bitirme|saat }}{% endif %}
+            </td>
+            <td class="text-end">
+              {% if r.durum in ('planlandi', 'yolda', 'iste') %}
+              <form method="post" action="{{ url_for('is_emri_islem', ie_id=ie.id) }}" class="d-inline-flex gap-1">{{ csrf() }}
+                <input type="hidden" name="islem" value="randevu_durum"><input type="hidden" name="randevu_id" value="{{ r.id }}"><input type="hidden" name="bolum" value="randevular">
+                <select name="durum" class="form-select form-select-sm" style="width:auto">
+                  {% if r.durum == 'planlandi' %}<option value="yolda">Yolda</option><option value="iste">İşte</option>{% endif %}
+                  {% if r.durum == 'yolda' %}<option value="iste">İşte</option><option value="planlandi">Planlandı'ya geri al</option>{% endif %}
+                  {% if r.durum == 'iste' %}<option value="tamamlandi">Tamamlandı</option>{% endif %}
+                </select>
+                <button class="btn btn-sm btn-outline-primary" title="Teknisyen adına durum değiştir">Uygula</button>
+              </form>
+              {% endif %}
+              {% if r.durum in ('planlandi', 'yolda') %}
+              <form method="post" action="{{ url_for('is_emri_islem', ie_id=ie.id) }}" class="d-inline" onsubmit="return confirm('Randevu iptal edilsin mi?')">{{ csrf() }}
+                <input type="hidden" name="islem" value="randevu_iptal"><input type="hidden" name="randevu_id" value="{{ r.id }}"><input type="hidden" name="bolum" value="randevular">
+                <button class="btn btn-sm btn-outline-danger" title="İptal"><i class="bi bi-x-lg"></i></button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="text-muted small p-3">Henüz randevu yok.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% if acik %}
+      <div class="card-body border-top">
+        <form method="post" action="{{ url_for('is_emri_islem', ie_id=ie.id) }}" class="row g-2 align-items-end">{{ csrf() }}
+          <input type="hidden" name="islem" value="randevu"><input type="hidden" name="bolum" value="randevular">
+          <div class="col-md-4"><label class="form-label small mb-0">Teknisyen</label>
+            <select name="teknisyen_id" class="form-select form-select-sm" required>{% for k, v in tekler %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Başlangıç</label>
+            <input type="datetime-local" name="baslangic" class="form-control form-control-sm" step="900" required></div>
+          <div class="col-md-2"><label class="form-label small mb-0">Süre (dk)</label>
+            <input type="number" name="sure_dk" class="form-control form-control-sm" value="{{ ie.tahmini_sure_dk }}" min="5" step="5"></div>
+          <div class="col-md-2"><div class="form-check small"><input class="form-check-input" type="checkbox" name="zorla" value="1" id="zorla"><label class="form-check-label" for="zorla">Çakışsa da kaydet</label></div></div>
+          <div class="col-md-1"><button class="btn btn-sm btn-primary w-100">Ata</button></div>
+        </form>
+        <div class="form-text">Uygun teknisyen önerisi ve sürükle-bırak için <a href="{{ url_for('planlama', tarih=ie.tercih_tarihi) }}">planlama panosunu</a> kullanın.</div>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="card kart mb-3" id="gorevler">
+      <div class="card-header bg-white d-flex"><strong>Görevler</strong>
+        <span class="ms-auto small text-muted">{{ gorevler|selectattr('tamamlandi')|list|length }} / {{ gorevler|length }} tamamlandı</span></div>
+      <ul class="list-group list-group-flush">
+        {% for gr in gorevler %}
+        <li class="list-group-item d-flex align-items-center gap-2">
+          <form method="post" action="{{ url_for('is_emri_islem', ie_id=ie.id) }}">{{ csrf() }}
+            <input type="hidden" name="islem" value="gorev_isaretle"><input type="hidden" name="gorev_id" value="{{ gr.id }}"><input type="hidden" name="bolum" value="gorevler">
+            <input type="hidden" name="tamamlandi" value="{{ '0' if gr.tamamlandi else '1' }}">
+            <button class="btn btn-sm p-0 border-0 bg-transparent" {% if not duzenlenebilir %}disabled{% endif %}>
+              <i class="bi {{ 'bi-check-square-fill text-success' if gr.tamamlandi else 'bi-square' }} fs-5"></i></button>
+          </form>
+          <div class="flex-fill">
+            <span class="{% if gr.tamamlandi %}text-decoration-line-through text-muted{% endif %}">{{ gr.ad }}</span>
+            {% if gr.sonuc %}<div class="small">Sonuç: {{ gr.sonuc }}</div>{% endif %}
+            {% if gr.tamamlandi %}<div class="small text-muted">{{ gr.tamamlayan }} · {{ gr.zaman|tarih }}</div>{% endif %}
+          </div>
+          {% if duzenlenebilir and not gr.tamamlandi %}
+          <form method="post" action="{{ url_for('is_emri_islem', ie_id=ie.id) }}">{{ csrf() }}
+            <input type="hidden" name="islem" value="gorev_sil"><input type="hidden" name="gorev_id" value="{{ gr.id }}"><input type="hidden" name="bolum" value="gorevler">
+            <button class="btn btn-sm btn-link text-danger" title="Sil"><i class="bi bi-trash"></i></button>
+          </form>
+          {% endif %}
+        </li>
+        {% else %}
+        <li class="list-group-item text-muted small">Görev yok.</li>
+        {% endfor %}
+      </ul>
+      {% if duzenlenebilir %}
+      <div class="card-body border-top">
+        <form method="post" action="{{ url_for('is_emri_islem', ie_id=ie.id) }}" class="d-flex gap-2">{{ csrf() }}
+          <input type="hidden" name="islem" value="gorev_ekle"><input type="hidden" name="bolum" value="gorevler">
+          <input name="ad" class="form-control form-control-sm" placeholder="Yeni görev" required>
+          <button class="btn btn-sm btn-outline-primary">Ekle</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="card kart mb-3" id="urunler">
+      <div class="card-header bg-white"><strong>Parça ve hizmetler</strong></div>
+      <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Kod</th><th>Ad</th><th class="num">Miktar</th><th class="num">Birim fiyat</th><th class="num">Tutar</th><th>Durum</th><th></th></tr></thead>
+        <tbody>
+        {% for u in urunler %}
+          <tr class="{% if u.durum == 'tahmini' %}text-muted{% endif %}">
+            <td class="mono">{{ u.kod }}</td><td>{{ u.ad }}{% if u.depo %}<div class="small text-muted">{{ u.depo }}</div>{% endif %}</td>
+            <td class="num">{{ u.miktar|miktar }} {{ u.birim }}</td>
+            <td class="num">{{ u.birim_fiyat|para }}</td>
+            <td class="num">{{ (u.miktar * u.birim_fiyat)|para }}</td>
+            <td>{% if u.durum == 'kullanildi' %}<span class="badge text-bg-success">Kullanıldı</span>{% else %}<span class="badge text-bg-light border">Tahmini</span>{% endif %}</td>
+            <td class="text-end text-nowrap">
+              {% if duzenlenebilir %}
+                {% if u.durum == 'tahmini' %}
+                <form method="post" action="{{ url_for('is_emri_islem', ie_id=ie.id) }}" class="d-inline-flex gap-1">{{ csrf() }}
+                  <input type="hidden" name="islem" value="urun_kullan"><input type="hidden" name="is_urun_id" value="{{ u.id }}"><input type="hidden" name="bolum" value="urunler">
+                  <input name="miktar" value="{{ u.miktar|miktar }}" class="form-control form-control-sm" style="width:4.5rem">
+                  {% if u.tur == 'parca' %}<select name="depo_id" class="form-select form-select-sm" style="width:auto">{% for d in depolar %}<option value="{{ d.id }}">{{ d.ad }}</option>{% endfor %}</select>{% endif %}
+                  <button class="btn btn-sm btn-outline-success" title="Kullanıldı olarak işle"><i class="bi bi-check-lg"></i></button>
+                </form>
+                {% endif %}
+                <form method="post" action="{{ url_for('is_emri_islem', ie_id=ie.id) }}" class="d-inline" onsubmit="return confirm('Satır silinsin mi? Kullanılan parça depoya geri girer.')">{{ csrf() }}
+                  <input type="hidden" name="islem" value="urun_sil"><input type="hidden" name="is_urun_id" value="{{ u.id }}"><input type="hidden" name="bolum" value="urunler">
+                  <button class="btn btn-sm btn-link text-danger"><i class="bi bi-trash"></i></button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="text-muted small p-3">Parça veya hizmet yok.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% if duzenlenebilir %}
+      <div class="card-body border-top">
+        <form method="post" action="{{ url_for('is_emri_islem', ie_id=ie.id) }}" class="row g-2 align-items-end">{{ csrf() }}
+          <input type="hidden" name="bolum" value="urunler">
+          <div class="col-md-5"><select name="urun_id" class="form-select form-select-sm" required>
+            <option value="">Ürün / hizmet seçin…</option>
+            {% for u in tum_urunler %}<option value="{{ u.id }}">{{ u.kod }} · {{ u.ad }} ({{ u.birim }})</option>{% endfor %}</select></div>
+          <div class="col-md-2"><input name="miktar" value="1" class="form-control form-control-sm" placeholder="Miktar"></div>
+          <div class="col-md-3"><select name="depo_id" class="form-select form-select-sm" title="Parça kullanımında düşülecek depo">
+            {% for d in depolar %}<option value="{{ d.id }}">{{ d.ad }}</option>{% endfor %}</select></div>
+          <div class="col-md-2 d-flex gap-1">
+            <button class="btn btn-sm btn-outline-secondary flex-fill" name="islem" value="urun_tahmini" title="Planlanan (stoktan düşmez)">Tahmini</button>
+            <button class="btn btn-sm btn-outline-success flex-fill" name="islem" value="urun_kullan" title="Kullanıldı (parça stoktan düşer)">Kullanıldı</button>
+          </div>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="card kart mb-3" id="notlar">
+      <div class="card-header bg-white"><strong>Notlar ve fotoğraflar</strong></div>
+      <div class="card-body border-bottom">
+        <form method="post" action="{{ url_for('is_emri_islem', ie_id=ie.id) }}" enctype="multipart/form-data" class="row g-2">{{ csrf() }}
+          <input type="hidden" name="islem" value="not"><input type="hidden" name="bolum" value="notlar">
+          <div class="col-md-7"><textarea name="metin" class="form-control form-control-sm" rows="2" placeholder="Not ekleyin"></textarea></div>
+          <div class="col-md-3"><input type="file" name="foto" accept="image/jpeg,image/png" class="form-control form-control-sm"></div>
+          <div class="col-md-2"><button class="btn btn-sm btn-outline-primary w-100">Ekle</button></div>
+        </form>
+      </div>
+      <ul class="list-group list-group-flush">
+        {% for n in notlar %}
+        <li class="list-group-item small">
+          <div class="text-muted">{{ n.yazan }} · {{ n.zaman|tarih }} {% if n.kaynak == 'mobil' %}<i class="bi bi-phone" title="Mobil uygulamadan"></i>{% endif %}</div>
+          {% if n.metin %}<div style="white-space:pre-wrap">{{ n.metin }}</div>{% endif %}
+          {% if n.foto %}<a href="{{ url_for('yukleme', ad=n.foto) }}" target="_blank"><img src="{{ url_for('yukleme', ad=n.foto) }}" class="rounded border mt-1" style="max-height:160px"></a>{% endif %}
+        </li>
+        {% else %}
+        <li class="list-group-item text-muted small">Not yok.</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="card kart">
+      <div class="card-header bg-white"><strong>Geçmiş</strong></div>
+      <ul class="list-group list-group-flush small">
+        {% for gl in gecmis %}<li class="list-group-item py-1"><span class="text-muted">{{ gl.zaman|tarih }} · {{ gl.kullanici }}</span> — {{ gl.olay }} {{ gl.detay or '' }}</li>
+        {% else %}<li class="list-group-item text-muted">Kayıt yok.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="kapatModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+  <form method="post" action="{{ url_for('is_emri_islem', ie_id=ie.id) }}">{{ csrf() }}<input type="hidden" name="islem" value="kapat">
+    <div class="modal-header"><h5 class="modal-title">İş emrini kapat</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      {% set eksik = gorevler|rejectattr('tamamlandi')|list|length %}
+      {% if eksik %}<div class="alert alert-warning py-2 small">{{ eksik }} görev tamamlanmamış.</div>{% endif %}
+      {% if not ie.imza_svg %}<div class="alert alert-warning py-2 small">Müşteri imzası yok.</div>{% endif %}
+      <label class="form-label">Kapanış notu</label><textarea name="kapanis_notu" class="form-control" rows="3"></textarea>
+    </div>
+    <div class="modal-footer"><button class="btn btn-success">Kapat</button></div>
+  </form>
+</div></div></div>
+
+<div class="modal fade" id="iptalModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+  <form method="post" action="{{ url_for('is_emri_islem', ie_id=ie.id) }}">{{ csrf() }}<input type="hidden" name="islem" value="iptal">
+    <div class="modal-header"><h5 class="modal-title">İş emrini iptal et</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body"><p class="small">Planlanmış randevular da iptal edilir.</p>
+      <label class="form-label">Neden</label><textarea name="neden" class="form-control" rows="2" required></textarea></div>
+    <div class="modal-footer"><button class="btn btn-danger">İptal et</button></div>
+  </form>
+</div></div></div>
+{% endblock %}

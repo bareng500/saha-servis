@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "_makro.html" import csrf %}
+{% block icerik %}
+<h1 class="h4 mb-3">Yönetim</h1>
+{% if yeni_anahtar %}
+<div class="alert alert-success"><strong>Yeni API anahtarı:</strong> <code class="user-select-all">{{ yeni_anahtar }}</code>
+  <div class="small">Bu anahtar bir daha gösterilmeyecek. Şimdi kopyalayıp güvenli bir yere kaydedin.</div></div>
+{% endif %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card kart mb-3">
+      <div class="card-header bg-white"><strong>Web kullanıcıları</strong> <span class="small text-muted">(teknisyenler Teknisyenler sayfasında)</span></div>
+      <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Kullanıcı</th><th>Ad</th><th>Rol</th><th>Durum</th><th></th></tr></thead>
+        <tbody>
+        {% for k in kullanicilar %}
+          <tr class="{% if not k.aktif %}text-muted{% endif %}">
+            <td class="mono">{{ k.kullanici_adi }}</td><td>{{ k.ad }}</td><td>{{ ROLLER[k.rol] }}</td>
+            <td>{{ 'Aktif' if k.aktif else 'Pasif' }}</td>
+            <td class="text-end text-nowrap">
+              <form method="post" class="d-inline-flex gap-1">{{ csrf() }}<input type="hidden" name="islem" value="sifre_sifirla"><input type="hidden" name="kullanici_id" value="{{ k.id }}">
+                <input type="password" name="sifre" class="form-control form-control-sm" style="width:8rem" placeholder="Yeni şifre" minlength="8" required autocomplete="new-password">
+                <button class="btn btn-sm btn-outline-secondary">Sıfırla</button></form>
+              <form method="post" class="d-inline">{{ csrf() }}<input type="hidden" name="islem" value="kullanici_durum"><input type="hidden" name="kullanici_id" value="{{ k.id }}">
+                <button class="btn btn-sm btn-outline-{{ 'danger' if k.aktif else 'success' }}">{{ 'Pasifleştir' if k.aktif else 'Aktifleştir' }}</button></form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      <div class="card-body border-top">
+        <form method="post" class="row g-2">{{ csrf() }}<input type="hidden" name="islem" value="kullanici">
+          <div class="col-md-3"><input name="kullanici_adi" class="form-control form-control-sm" placeholder="Kullanıcı adı" required></div>
+          <div class="col-md-3"><input name="ad" class="form-control form-control-sm" placeholder="Ad soyad"></div>
+          <div class="col-md-2"><select name="rol" class="form-select form-select-sm"><option value="planlamaci">Planlamacı</option><option value="yonetici">Yönetici</option></select></div>
+          <div class="col-md-2"><input type="password" name="sifre" class="form-control form-control-sm" placeholder="Şifre" minlength="8" required autocomplete="new-password"></div>
+          <div class="col-md-2"><button class="btn btn-sm btn-primary w-100">Ekle</button></div>
+        </form>
+      </div>
+    </div>
+
+    <div class="card kart">
+      <div class="card-header bg-white"><strong>Mobil oturumlar</strong></div>
+      <div class="table-responsive"><table class="table table-sm mb-0 small">
+        <thead><tr><th>Kullanıcı</th><th>Cihaz</th><th>Açılış</th><th>Son kullanım</th><th>Bitiş</th></tr></thead>
+        <tbody>{% for o in oturumlar %}<tr><td>{{ o.kullanici_adi }}</td><td>{{ o.cihaz or '' }}</td><td>{{ o.olusturma|tarih }}</td><td>{{ o.son_kullanim|tarih }}</td><td>{{ o.bitis|tarih }}</td></tr>
+        {% else %}<tr><td colspan="5" class="text-muted">Açık mobil oturum yok.</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card kart">
+      <div class="card-header bg-white"><strong>API anahtarları</strong> <span class="small text-muted">(ERP / CRM / çağrı merkezi entegrasyonu)</span></div>
+      <ul class="list-group list-group-flush small">
+        {% for a in anahtarlar %}
+        <li class="list-group-item d-flex align-items-center {% if not a.aktif %}text-muted{% endif %}">
+          <div>{{ a.ad }}<div class="mono">{{ a.on_ek }}…</div><div class="text-muted">{{ a.olusturma|tarih }}</div></div>
+          <form method="post" class="ms-auto">{{ csrf() }}<input type="hidden" name="islem" value="api_durum"><input type="hidden" name="anahtar_id" value="{{ a.id }}">
+            <button class="btn btn-sm btn-outline-{{ 'danger' if a.aktif else 'success' }}">{{ 'İptal et' if a.aktif else 'Etkinleştir' }}</button></form>
+        </li>
+        {% else %}<li class="list-group-item text-muted">Anahtar yok.</li>{% endfor %}
+      </ul>
+      <div class="card-body border-top">
+        <form method="post" class="d-flex gap-2">{{ csrf() }}<input type="hidden" name="islem" value="api_anahtari">
+          <input name="ad" class="form-control form-control-sm" placeholder="Anahtar adı (örn. ERP)" required>
+          <button class="btn btn-sm btn-primary text-nowrap">Anahtar oluştur</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

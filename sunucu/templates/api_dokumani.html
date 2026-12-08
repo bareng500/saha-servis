@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block icerik %}
+<h1 class="h4 mb-3">API dokümanı</h1>
+<p>Taban adres: <code>{{ taban }}</code> · Tüm gövdeler JSON (UTF-8). Hata yanıtları <code>{"hata": "..."}</code> biçimindedir.
+  İş kuralı ihlalleri <code>422</code>, kimlik hataları <code>401</code> döner.</p>
+
+<div class="row g-3">
+<div class="col-xl-6">
+<div class="card kart"><div class="card-body">
+  <h2 class="h5">1. Mobil uygulama</h2>
+  <p class="small">Teknisyen kullanıcı adı ve şifresiyle giriş yapılır. Dönen token her istekte <code>Authorization: Bearer fsm_…</code> başlığıyla gönderilir.
+    Değişiklik yapan isteklere <code>X-Islem-Id</code> (benzersiz metin) eklenirse aynı işlem ikinci kez gelirse yeniden uygulanmaz.
+    Bu, çevrimdışı kuyruğun güvenle tekrar gönderilmesini sağlar.</p>
+  <table class="table table-sm small">
+    <thead><tr><th>Yöntem</th><th>Yol</th><th>Açıklama</th></tr></thead>
+    <tbody>
+      <tr><td>POST</td><td><code>/mobil/giris</code></td><td><code>{"kullanici_adi","sifre","cihaz"}</code> → <code>{"token"}</code></td></tr>
+      <tr><td>POST</td><td><code>/mobil/cikis</code></td><td>Oturumu kapatır</td></tr>
+      <tr><td>GET</td><td><code>/mobil/ben</code></td><td>Kullanıcı, teknisyen ve araç deposu bilgisi</td></tr>
+      <tr><td>GET</td><td><code>/mobil/randevular?baslangic=&amp;bitis=</code></td><td>Randevular. Her biri iş emri, müşteri, varlık, görevler, parçalar, notlar ve varlığın servis geçmişini içerir. Varsayılan: dün … 7 gün sonrası</td></tr>
+      <tr><td>GET</td><td><code>/mobil/randevular/&lt;id&gt;</code></td><td>Tek randevu</td></tr>
+      <tr><td>POST</td><td><code>/mobil/randevular/&lt;id&gt;/durum</code></td><td><code>{"durum": "yolda|iste|tamamlandi|planlandi", "zaman", "enlem", "boylam"}</code></td></tr>
+      <tr><td>POST</td><td><code>/mobil/is-emirleri/&lt;id&gt;/gorevler/&lt;gorev_id&gt;</code></td><td><code>{"tamamlandi": true, "sonuc": "2,1 bar"}</code></td></tr>
+      <tr><td>POST</td><td><code>/mobil/is-emirleri/&lt;id&gt;/urunler</code></td><td><code>{"urun_id", "miktar"}</code> veya tahmini satır için <code>{"is_urun_id", "miktar"}</code>. Parçalar araç deposundan düşülür</td></tr>
+      <tr><td>POST</td><td><code>/mobil/is-emirleri/&lt;id&gt;/notlar</code></td><td><code>{"metin", "foto_base64"}</code> (JPEG/PNG, en fazla 6 MB)</td></tr>
+      <tr><td>POST</td><td><code>/mobil/is-emirleri/&lt;id&gt;/imza</code></td><td><code>{"svg": "M10 20 L30 40 …", "ad": "İmzalayan"}</code>. Koordinatlar 1000×400 alana göre</td></tr>
+      <tr><td>POST</td><td><code>/mobil/konum</code></td><td><code>{"enlem", "boylam", "zaman"}</code></td></tr>
+      <tr><td>GET</td><td><code>/mobil/urunler</code></td><td>Ürün kataloğu ve araç stoku</td></tr>
+    </tbody>
+  </table>
+  <p class="small mb-0">Randevu durumları: <code>planlandi → yolda → iste → tamamlandi</code>. Teknisyen "yolda" adımını atlayabilir.
+    Aynı anda yalnızca bir randevu "yolda" veya "iste" olabilir. Bir iş emrinin tüm randevuları bitince iş emri "tamamlandi" olur. Planlamacı kontrol edip kapatır.</p>
+</div></div>
+</div>
+
+<div class="col-xl-6">
+<div class="card kart"><div class="card-body">
+  <h2 class="h5">2. Entegrasyon (ERP, CRM, çağrı merkezi)</h2>
+  <p class="small">Her istekte <code>X-API-Key</code> başlığı. Anahtar <em>Ayarlar → Kullanıcılar ve API anahtarları</em> ekranında oluşturulur.</p>
+  <table class="table table-sm small">
+    <thead><tr><th>Yöntem</th><th>Yol</th><th>Açıklama</th></tr></thead>
+    <tbody>
+      <tr><td>GET</td><td><code>/musteriler?ara=</code></td><td>Müşteri arama</td></tr>
+      <tr><td>POST</td><td><code>/musteriler</code></td><td>Müşteri ekle. <code>harici_id</code> verilir ve kayıt varsa günceller (upsert)</td></tr>
+      <tr><td>GET</td><td><code>/musteriler/&lt;id&gt;/varliklar</code></td><td>Müşterinin varlıkları</td></tr>
+      <tr><td>POST</td><td><code>/musteriler/&lt;id&gt;/varliklar</code></td><td>Varlık ekle</td></tr>
+      <tr><td>GET</td><td><code>/is-emirleri?durum=&amp;musteri_id=&amp;guncelleme_sonra=</code></td><td>İş emri listesi (değişenleri çekmek için <code>guncelleme_sonra</code>)</td></tr>
+      <tr><td>POST</td><td><code>/is-emirleri</code></td><td>İş emri aç. Aynı <code>harici_id</code> ile ikinci istek yeni kayıt açmaz (200 döner)</td></tr>
+      <tr><td>GET</td><td><code>/is-emirleri/&lt;no | harici_id | id&gt;</code></td><td>Ayrıntı: görevler, parçalar, randevular, tutar</td></tr>
+      <tr><td>POST</td><td><code>/is-emirleri/&lt;ref&gt;/iptal</code></td><td><code>{"neden"}</code></td></tr>
+      <tr><td>GET</td><td><code>/teknisyenler</code>, <code>/olay-turleri</code>, <code>/urunler</code></td><td>Tanımlar</td></tr>
+    </tbody>
+  </table>
+  <h3 class="h6">Örnek: çağrı merkezinden iş emri açma</h3>
+<pre class="bg-light p-2 small rounded"><code>curl -X POST {{ taban }}/is-emirleri \
+  -H "X-API-Key: fsa_..." -H "Content-Type: application/json" \
+  -d '{"musteri_id": 12, "varlik_id": 40, "olay_turu_id": 3,
+       "oncelik": "yuksek", "aciklama": "Kombi su akıtıyor",
+       "tercih_tarihi": "2026-12-10", "harici_id": "CRM-CASE-88123"}'</code></pre>
+  <p class="small mb-0">Alanlar: <code>musteri_id</code> (zorunlu), <code>varlik_id</code>, <code>olay_turu_id</code>, <code>ozet</code>, <code>aciklama</code>,
+    <code>oncelik</code> (acil, yuksek, normal, dusuk), <code>tahmini_sure_dk</code>, <code>yetkinlik_id</code>, <code>tercih_tarihi</code>,
+    <code>son_tarih</code> (boşsa önceliğe göre SLA), <code>adres</code>, <code>enlem</code>, <code>boylam</code>, <code>harici_id</code>.</p>
+</div></div>
+</div>
+</div>
+{% endblock %}

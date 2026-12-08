@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% from "_makro.html" import ie_rozet, oncelik, son_tarih %}
+{% block icerik %}
+<div class="d-flex align-items-center mb-3">
+  <h1 class="h4 mb-0">Gösterge paneli</h1>
+  <a href="{{ url_for('is_emri_yeni') }}" class="btn btn-primary btn-sm ms-auto"><i class="bi bi-plus-lg"></i> Yeni iş emri</a>
+  <a href="{{ url_for('planlama') }}" class="btn btn-outline-primary btn-sm ms-2"><i class="bi bi-calendar-week"></i> Planlama panosu</a>
+</div>
+
+<div class="row g-3 mb-4">
+  {% set kartlar = [
+    ('planlanmadi', 'Planlanmamış', 'warning', 'bi-inbox'),
+    ('planlandi', 'Planlandı', 'info', 'bi-calendar-check'),
+    ('devam', 'Devam ediyor', 'primary', 'bi-gear'),
+    ('tamamlandi', 'Kapatılmayı bekliyor', 'success', 'bi-check2-circle')] %}
+  {% for d, ad, renk, ikon in kartlar %}
+  <div class="col-6 col-lg-2">
+    <a class="text-decoration-none" href="{{ url_for('is_emirleri', durum=d) }}">
+    <div class="card kart h-100"><div class="card-body">
+      <div class="text-muted small"><i class="bi {{ ikon }} text-{{ renk }}"></i> {{ ad }}</div>
+      <div class="stat text-body">{{ sayilar.get(d, 0) }}</div>
+    </div></div></a>
+  </div>
+  {% endfor %}
+  <div class="col-6 col-lg-2">
+    <a class="text-decoration-none" href="{{ url_for('is_emirleri', durum='sla') }}">
+    <div class="card kart h-100 {% if sla_asan %}border border-danger{% endif %}"><div class="card-body">
+      <div class="text-muted small"><i class="bi bi-alarm text-danger"></i> SLA aşan</div>
+      <div class="stat {% if sla_asan %}text-danger{% else %}text-body{% endif %}">{{ sla_asan|length }}</div>
+    </div></div></a>
+  </div>
+  <div class="col-6 col-lg-2">
+    <div class="card kart h-100"><div class="card-body">
+      <div class="text-muted small"><i class="bi bi-stopwatch"></i> Ort. ilk müdahale (30 gün)</div>
+      <div class="stat">{% if ilk_yanit %}{{ '%.1f'|format(ilk_yanit) }} sa{% else %}—{% endif %}</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card kart mb-3">
+      <div class="card-header bg-white d-flex"><strong>Teknisyenler · bugün</strong>
+        <span class="ms-auto small text-muted">{{ randevu_bugun.get('tamamlandi', 0) }} / {{ randevu_bugun.values()|sum - randevu_bugun.get('iptal', 0) }} randevu tamamlandı</span></div>
+      <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Teknisyen</th><th>Şu an</th><th class="num">Bugün</th><th>Son konum</th></tr></thead>
+        <tbody>
+        {% for t in teknisyenler %}
+          {% set s = (t.simdiki or '').split('|') %}
+          <tr>
+            <td><span class="renk-nokta" style="background:{{ t.renk }}"></span> <a href="{{ url_for('teknisyen_form', tek_id=t.id) }}">{{ t.ad }}</a></td>
+            <td>{% if t.simdiki %}
+                  <span class="badge text-bg-{{ 'primary' if s[0] == 'iste' else 'warning' }}">{{ 'İşte' if s[0] == 'iste' else 'Yolda' }}</span>
+                  <a href="{{ url_for('is_emri_detay', ie_id=s[2]) }}" class="small">{{ s[1] }}</a>
+                {% else %}<span class="text-muted small">Boşta</span>{% endif %}</td>
+            <td class="num">{{ t.bugun_biten }}/{{ t.bugun_is }}</td>
+            <td class="small text-muted">{{ t.son_konum_zamani|tarih }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="4" class="text-muted small p-3">Henüz teknisyen yok. <a href="{{ url_for('teknisyen_form') }}">Teknisyen ekleyin</a>.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="card kart">
+      <div class="card-header bg-white"><strong>Son 14 gün tamamlanan iş</strong></div>
+      <div class="card-body">
+        {% set enfazla = (gunluk_biten|map(attribute='adet')|max) if gunluk_biten else 1 %}
+        <div class="d-flex align-items-end gap-1" style="height:120px">
+          {% for g in gunluk_biten %}
+          <div class="flex-fill text-center" title="{{ g.gun|tarih }}: {{ g.adet }}">
+            <div class="bg-success rounded-top" style="height:{{ (g.adet / enfazla * 100)|round|int }}px"></div>
+            <div class="small text-muted" style="font-size:.65rem">{{ g.gun[8:10] }}</div>
+          </div>
+          {% else %}
+          <div class="text-muted small">Henüz tamamlanan iş yok.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card kart mb-3">
+      <div class="card-header bg-white d-flex"><strong>Planlanmayı bekleyenler</strong>
+        <a class="ms-auto small" href="{{ url_for('planlama') }}">Panoda planla →</a></div>
+      <div class="table-responsive"><table class="table table-sm table-hover mb-0">
+        <thead><tr><th>No</th><th>Müşteri / özet</th><th>Öncelik</th><th>SLA</th></tr></thead>
+        <tbody>
+        {% for i in planlanmamis %}
+          <tr>
+            <td class="mono"><a href="{{ url_for('is_emri_detay', ie_id=i.id) }}">{{ i.no }}</a></td>
+            <td>{{ i.musteri }}<div class="small text-muted">{{ i.ozet }}</div></td>
+            <td>{{ oncelik(i.oncelik) }}</td>
+            <td class="small">{{ son_tarih(i) }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="4" class="text-muted small p-3">Planlanmamış iş emri yok.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+
+    {% if sla_asan %}
+    <div class="card kart border-danger">
+      <div class="card-header bg-white text-danger"><strong><i class="bi bi-alarm"></i> SLA süresi aşılan açık işler</strong></div>
+      <div class="table-responsive"><table class="table table-sm mb-0">
+        <tbody>
+        {% for i in sla_asan %}
+          <tr>
+            <td class="mono"><a href="{{ url_for('is_emri_detay', ie_id=i.id) }}">{{ i.no }}</a></td>
+            <td>{{ i.musteri }} · <span class="small text-muted">{{ i.ozet }}</span></td>
+            <td>{{ ie_rozet(i.durum) }}</td>
+            <td class="small">{{ son_tarih(i) }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

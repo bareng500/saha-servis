@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_makro.html" import ie_rozet %}
+{% block icerik %}
+<div class="d-flex align-items-center gap-2 mb-3">
+  <h1 class="h4 mb-0">{{ v.ad }}</h1>
+  <span class="text-muted">· <a href="{{ url_for('musteri_detay', musteri_id=v.musteri_id) }}">{{ v.musteri }}</a></span>
+  <div class="ms-auto d-flex gap-2">
+    <a href="{{ url_for('varlik_form', varlik_id=v.id) }}" class="btn btn-sm btn-outline-secondary">Düzenle</a>
+    <a href="{{ url_for('is_emri_yeni', musteri_id=v.musteri_id, varlik_id=v.id) }}" class="btn btn-sm btn-primary">İş emri aç</a>
+  </div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-4"><div class="card kart"><div class="card-body small">
+    <dl class="row mb-0">
+      <dt class="col-5">Marka / model</dt><dd class="col-7">{{ v.marka_model or '—' }}</dd>
+      <dt class="col-5">Seri no</dt><dd class="col-7 mono">{{ v.seri_no or '—' }}</dd>
+      <dt class="col-5">Sahadaki yeri</dt><dd class="col-7">{{ v.konum or '—' }}</dd>
+      <dt class="col-5">Kurulum</dt><dd class="col-7">{{ v.kurulum_tarihi|tarih or '—' }}</dd>
+      <dt class="col-5">Garanti bitişi</dt><dd class="col-7">{{ v.garanti_bitis|tarih or '—' }}
+        {% if v.garanti_bitis %}{% if v.garanti_bitis >= bugun %}<span class="badge text-bg-success">Garantide</span>{% else %}<span class="badge text-bg-secondary">Garanti bitti</span>{% endif %}{% endif %}</dd>
+    </dl>
+    {% if v.notlar %}<hr><div style="white-space:pre-wrap">{{ v.notlar }}</div>{% endif %}
+  </div></div></div>
+  <div class="col-lg-8"><div class="card kart">
+    <div class="card-header bg-white"><strong>Servis geçmişi</strong></div>
+    <div class="table-responsive"><table class="table table-sm mb-0">
+      <thead><tr><th>No</th><th>Özet</th><th>Durum</th><th>Tamamlanma</th><th>Kullanılan parçalar</th></tr></thead>
+      <tbody>
+      {% for i in isler %}
+        <tr><td class="mono"><a href="{{ url_for('is_emri_detay', ie_id=i.id) }}">{{ i.no }}</a></td><td>{{ i.ozet }}</td>
+            <td>{{ ie_rozet(i.durum) }}</td><td class="small">{{ i.tamamlanma|tarih }}</td><td class="small">{{ i.parcalar or '' }}</td></tr>
+      {% else %}<tr><td colspan="5" class="text-muted p-3">Kayıt yok.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </div></div>
+</div>
+{% endblock %}

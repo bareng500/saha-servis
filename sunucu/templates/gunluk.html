@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block icerik %}
+<h1 class="h4 mb-3">İşlem günlüğü</h1>
+<div class="card kart"><div class="table-responsive">
+<table class="table table-sm mb-0 small">
+  <thead class="table-light"><tr><th>Zaman</th><th>Kullanıcı</th><th>Olay</th><th>Nesne</th><th>Detay</th></tr></thead>
+  <tbody>
+  {% for l in liste %}
+    <tr><td class="text-nowrap">{{ l.zaman|tarih }}</td><td>{{ l.kullanici or '' }}</td><td>{{ l.olay }}</td>
+        <td>{% if l.nesne == 'is_emri' and l.nesne_id %}<a href="{{ url_for('is_emri_detay', ie_id=l.nesne_id) }}">iş emri #{{ l.nesne_id }}</a>{% else %}{{ l.nesne or '' }} {{ l.nesne_id or '' }}{% endif %}</td>
+        <td>{{ l.detay or '' }}</td></tr>
+  {% else %}<tr><td colspan="5" class="text-muted p-3">Kayıt yok.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div></div>
+<p class="small text-muted mt-2">Son 500 kayıt.</p>
+{% endblock %}

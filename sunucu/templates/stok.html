@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "_makro.html" import csrf %}
+{% block icerik %}
+<h1 class="h4 mb-3">Depolar ve stok</h1>
+{% if eksi %}
+<div class="alert alert-warning small"><strong>Eksi stok:</strong>
+  {% for s in eksi %}{{ s.depo }} / {{ s.kod }} {{ s.urun }}: {{ s.miktar|miktar }}{% if not loop.last %} · {% endif %}{% endfor %}
+  <div>Teknisyen araçta olmayan bir parçayı kullandı olarak işlemiş. Sayım veya transfer ile düzeltin.</div></div>
+{% endif %}
+<div class="row g-3 mb-3">
+  <div class="col-lg-4"><div class="card kart h-100"><div class="card-body">
+    <h2 class="h6">Stok girişi / sayım</h2>
+    <form method="post" class="row g-2">{{ csrf() }}
+      <div class="col-12"><select name="depo_id" class="form-select form-select-sm" required>{% for d in depolar %}<option value="{{ d.id }}">{{ d.ad }}</option>{% endfor %}</select></div>
+      <div class="col-12"><select name="urun_id" class="form-select form-select-sm" required><option value="">Parça seçin…</option>{% for u in parcalar %}<option value="{{ u.id }}">{{ u.kod }} · {{ u.ad }}</option>{% endfor %}</select></div>
+      <div class="col-6"><input name="miktar" class="form-control form-control-sm" placeholder="Miktar" required></div>
+      <div class="col-6"><input name="aciklama" class="form-control form-control-sm" placeholder="Açıklama"></div>
+      <div class="col-6"><button class="btn btn-sm btn-primary w-100" name="islem" value="giris">Giriş yap</button></div>
+      <div class="col-6"><button class="btn btn-sm btn-outline-secondary w-100" name="islem" value="sayim" title="Depodaki miktarı girilen değere eşitler">Sayım: miktarı eşitle</button></div>
+    </form>
+  </div></div></div>
+  <div class="col-lg-4"><div class="card kart h-100"><div class="card-body">
+    <h2 class="h6">Depolar arası transfer</h2>
+    <form method="post" class="row g-2">{{ csrf() }}<input type="hidden" name="islem" value="transfer">
+      <div class="col-6"><label class="form-label small mb-0">Kaynak</label><select name="kaynak_id" class="form-select form-select-sm">{% for d in depolar %}<option value="{{ d.id }}">{{ d.ad }}</option>{% endfor %}</select></div>
+      <div class="col-6"><label class="form-label small mb-0">Hedef</label><select name="hedef_id" class="form-select form-select-sm">{% for d in depolar %}<option value="{{ d.id }}" {% if loop.index == 2 %}selected{% endif %}>{{ d.ad }}</option>{% endfor %}</select></div>
+      <div class="col-8"><select name="urun_id" class="form-select form-select-sm" required><option value="">Parça seçin…</option>{% for u in parcalar %}<option value="{{ u.id }}">{{ u.kod }} · {{ u.ad }}</option>{% endfor %}</select></div>
+      <div class="col-4"><input name="miktar" class="form-control form-control-sm" placeholder="Miktar" required></div>
+      <div class="col-12"><button class="btn btn-sm btn-primary w-100">Transfer et</button></div>
+    </form>
+  </div></div></div>
+  <div class="col-lg-4"><div class="card kart h-100"><div class="card-body">
+    <h2 class="h6">Depolar</h2>
+    <ul class="small ps-3">{% for d in depolar %}<li>{{ d.ad }} <span class="text-muted">({{ 'araç' if d.tur == 'arac' else 'merkez' }})</span></li>{% endfor %}</ul>
+    <form method="post" class="d-flex gap-1">{{ csrf() }}<input type="hidden" name="islem" value="depo">
+      <input name="ad" class="form-control form-control-sm" placeholder="Yeni depo adı" required>
+      <select name="tur" class="form-select form-select-sm" style="width:auto"><option value="merkez">Merkez</option><option value="arac">Araç</option></select>
+      <button class="btn btn-sm btn-outline-primary">Ekle</button>
+    </form>
+  </div></div></div>
+</div>
+<div class="card kart">
+  <div class="card-header bg-white"><strong>Son stok hareketleri</strong></div>
+  <div class="table-responsive"><table class="table table-sm mb-0">
+    <thead><tr><th>Zaman</th><th>Depo</th><th>Ürün</th><th class="num">Miktar</th><th>Tür</th><th>İş emri</th><th>Açıklama</th><th>Kullanıcı</th></tr></thead>
+    <tbody>
+    {% for h in hareketler %}
+      <tr><td class="small">{{ h.zaman|tarih }}</td><td>{{ h.depo }}</td><td><span class="mono">{{ h.kod }}</span> {{ h.urun }}</td>
+          <td class="num {% if h.miktar < 0 %}text-danger{% else %}text-success{% endif %}">{{ h.miktar|miktar }}</td>
+          <td>{{ h.tur }}</td><td class="mono small">{% if h.no %}<a href="{{ url_for('is_emri_detay', ie_id=h.is_emri_id) }}">{{ h.no }}</a>{% endif %}</td>
+          <td class="small">{{ h.aciklama or '' }}</td><td class="small">{{ h.kullanici or '' }}</td></tr>
+    {% else %}<tr><td colspan="8" class="text-muted p-3">Hareket yok.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

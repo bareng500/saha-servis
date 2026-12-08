@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "_makro.html" import ie_rozet, oncelik, son_tarih %}
+{% block icerik %}
+<div class="d-flex align-items-center mb-3">
+  <h1 class="h4 mb-0">İş emirleri</h1>
+  <a href="{{ url_for('is_emri_yeni') }}" class="btn btn-primary btn-sm ms-auto"><i class="bi bi-plus-lg"></i> Yeni iş emri</a>
+</div>
+<form class="row g-2 mb-3">
+  <div class="col-md-2"><select name="durum" class="form-select form-select-sm" onchange="this.form.submit()">
+    {% for k, v in [('acik', 'Açık olanlar'), ('sla', 'SLA aşanlar'), ('tumu', 'Tümü')] %}
+      <option value="{{ k }}" {% if durum == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+    {% for k, v in IE_DURUM.items() %}<option value="{{ k }}" {% if durum == k %}selected{% endif %}>{{ v[0] }}</option>{% endfor %}
+  </select></div>
+  <div class="col-md-2"><select name="oncelik" class="form-select form-select-sm" onchange="this.form.submit()">
+    <option value="">Tüm öncelikler</option>
+    {% for k, v in ONCELIK.items() %}<option value="{{ k }}" {% if request.args.oncelik == k %}selected{% endif %}>{{ v[0] }}</option>{% endfor %}
+  </select></div>
+  <div class="col-md-2"><select name="teknisyen" class="form-select form-select-sm" onchange="this.form.submit()">
+    <option value="">Tüm teknisyenler</option>
+    {% for k, v in tekler %}<option value="{{ k }}" {% if request.args.teknisyen == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+  </select></div>
+  <div class="col-md-4"><input name="ara" value="{{ request.args.ara or '' }}" class="form-control form-control-sm" placeholder="No, özet, müşteri veya harici kod"></div>
+  <div class="col-md-2"><button class="btn btn-sm btn-outline-secondary w-100">Filtrele</button></div>
+</form>
+<div class="card kart"><div class="table-responsive">
+<table class="table table-sm table-hover mb-0">
+  <thead class="table-light"><tr><th>No</th><th>Müşteri</th><th>Özet</th><th>Öncelik</th><th>Durum</th><th>Teknisyen / randevu</th><th>SLA son tarih</th></tr></thead>
+  <tbody>
+  {% for i in liste %}
+    <tr>
+      <td class="mono"><a href="{{ url_for('is_emri_detay', ie_id=i.id) }}">{{ i.no }}</a></td>
+      <td>{{ i.musteri }}{% if i.varlik %}<div class="small text-muted">{{ i.varlik }}</div>{% endif %}</td>
+      <td>{{ i.ozet }}</td>
+      <td>{{ oncelik(i.oncelik) }}</td>
+      <td>{{ ie_rozet(i.durum) }}</td>
+      <td class="small">{{ i.teknisyen or '—' }}{% if i.randevu %}<div class="text-muted">{{ i.randevu|tarih }}</div>{% endif %}</td>
+      <td class="small">{{ son_tarih(i) }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="text-muted p-3">Kayıt yok.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div></div>
+<div class="small text-muted mt-2">{{ liste|length }} kayıt (en fazla 1000)</div>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_makro.html" import csrf %}
+{% block icerik %}
+<h1 class="h4 mb-3">Olay türleri ve yetkinlikler</h1>
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card kart">
+      <div class="card-header bg-white d-flex"><strong>Olay türleri</strong>
+        <a class="ms-auto btn btn-sm btn-primary" href="{{ url_for('olay_turu_form') }}"><i class="bi bi-plus-lg"></i> Yeni olay türü</a></div>
+      <div class="card-body small text-muted pb-0">Olay türü bir iş şablonudur: tahmini süre, gerekli yetkinlik, teknisyenin yapacağı görevler ve muhtemel parçalar.
+        Örn. "Kombi yıllık bakım", "Klima gaz dolumu", "Asansör arıza".</div>
+      <div class="table-responsive"><table class="table table-sm table-hover mb-0">
+        <thead><tr><th>Ad</th><th>Süre</th><th>Yetkinlik</th><th class="num">Görev</th><th class="num">Parça</th><th></th></tr></thead>
+        <tbody>
+        {% for o in olaylar %}
+          <tr class="{% if not o.aktif %}text-muted{% endif %}"><td><a href="{{ url_for('olay_turu_form', olay_id=o.id) }}">{{ o.ad }}</a></td>
+            <td>{{ o.tahmini_sure_dk|sure }}</td><td>{{ o.yetkinlik or '—' }}</td>
+            <td class="num">{{ o.gorev_adet }}</td><td class="num">{{ o.urun_adet }}</td>
+            <td>{% if not o.aktif %}<span class="badge text-bg-secondary">Pasif</span>{% endif %}</td></tr>
+        {% else %}<tr><td colspan="6" class="text-muted p-3">Olay türü yok.</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card kart">
+      <div class="card-header bg-white"><strong>Yetkinlikler</strong></div>
+      <ul class="list-group list-group-flush small">
+        {% for y in yetkinlikler %}
+        <li class="list-group-item d-flex align-items-center">
+          <div>{{ y.ad }}<div class="text-muted">{{ y.aciklama or '' }} · {{ y.tek_adet }} teknisyen</div></div>
+          <form method="post" class="ms-auto" onsubmit="return confirm('Silinsin mi?')">{{ csrf() }}
+            <button name="sil_yetkinlik" value="{{ y.id }}" class="btn btn-sm btn-link text-danger"><i class="bi bi-trash"></i></button></form>
+        </li>
+        {% else %}<li class="list-group-item text-muted">Yetkinlik yok.</li>{% endfor %}
+      </ul>
+      <div class="card-body border-top">
+        <form method="post" class="row g-2">{{ csrf() }}
+          <div class="col-12"><input name="ad" class="form-control form-control-sm" placeholder="Ad (örn. Elektrik, Soğutma, Doğalgaz)" required></div>
+          <div class="col-9"><input name="aciklama" class="form-control form-control-sm" placeholder="Açıklama / sertifika"></div>
+          <div class="col-3"><button class="btn btn-sm btn-outline-primary w-100">Ekle</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

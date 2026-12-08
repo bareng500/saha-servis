@@ -1,0 +1,22 @@
+{% macro ie_rozet(durum) -%}
+{%- set d = IE_DURUM.get(durum, (durum, 'secondary')) -%}
+<span class="badge text-bg-{{ d[1] }}">{{ d[0] }}</span>
+{%- endmacro %}
+
+{% macro r_rozet(durum) -%}
+{%- set d = R_DURUM.get(durum, (durum, 'secondary')) -%}
+<span class="badge text-bg-{{ d[1] }}">{{ d[0] }}</span>
+{%- endmacro %}
+
+{% macro oncelik(o) -%}
+{%- set d = ONCELIK.get(o, (o, 'secondary')) -%}
+<span class="badge rounded-pill border border-{{ d[1] }} text-{{ d[1] }}">{{ d[0] }}</span>
+{%- endmacro %}
+
+{% macro son_tarih(ie) -%}
+{%- set s = sla(ie.son_tarih, ie.durum) -%}
+<span class="{% if s == 'asildi' %}sla-asildi{% elif s == 'riskli' %}sla-riskli{% endif %}" title="SLA son tarih">
+  {%- if s == 'asildi' %}<i class="bi bi-exclamation-triangle-fill"></i> {% endif %}{{ ie.son_tarih|tarih }}</span>
+{%- endmacro %}
+
+{% macro csrf() -%}<input type="hidden" name="csrf" value="{{ csrf_token }}">{%- endmacro %}

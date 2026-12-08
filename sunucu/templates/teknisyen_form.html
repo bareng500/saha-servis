@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% from "_makro.html" import csrf %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
+{% block icerik %}
+{% set gunler = (t.calisma_gunleri or '').split(',') %}
+<div class="d-flex align-items-center mb-3">
+  <h1 class="h4 mb-0">{{ t.ad or 'Yeni teknisyen' }}</h1>
+  <a href="{{ url_for('teknisyenler') }}" class="btn btn-sm btn-outline-secondary ms-auto">Geri</a>
+</div>
+<div class="row g-3">
+<div class="col-lg-8">
+<div class="card kart"><div class="card-body">
+<form method="post">{{ csrf() }}
+  <div class="row g-3">
+    <div class="col-md-6"><label class="form-label">Ad soyad <span class="text-danger">*</span></label><input name="ad" class="form-control" value="{{ t.ad or '' }}" required></div>
+    <div class="col-md-3"><label class="form-label">Kullanıcı adı <span class="text-danger">*</span></label><input name="kullanici_adi" class="form-control" value="{{ t.kullanici_adi or '' }}" required autocomplete="off"></div>
+    <div class="col-md-3"><label class="form-label">{{ 'Yeni şifre' if t.id else 'Şifre' }} {% if not t.id %}<span class="text-danger">*</span>{% endif %}</label>
+      <input name="sifre" type="password" class="form-control" minlength="8" {% if not t.id %}required{% endif %} autocomplete="new-password" placeholder="{{ 'Değişmeyecekse boş' if t.id else 'En az 8 karakter' }}"></div>
+    <div class="col-md-4"><label class="form-label">Telefon</label><input name="telefon" class="form-control" value="{{ t.telefon or '' }}"></div>
+    <div class="col-md-2"><label class="form-label">Pano rengi</label><input name="renk" type="color" class="form-control form-control-color w-100" value="{{ t.renk or '#0d6efd' }}"></div>
+    <div class="col-md-3"><label class="form-label">Mesai başlangıç</label><input name="mesai_baslangic" type="time" class="form-control" value="{{ t.mesai_baslangic }}"></div>
+    <div class="col-md-3"><label class="form-label">Mesai bitiş</label><input name="mesai_bitis" type="time" class="form-control" value="{{ t.mesai_bitis }}"></div>
+    <div class="col-12"><label class="form-label d-block">Çalışma günleri</label>
+      {% for no, ad in GUNLER.items() %}
+      <div class="form-check form-check-inline">
+        <input class="form-check-input" type="checkbox" name="calisma_gunleri" value="{{ no }}" id="g{{ no }}" {% if no|string in gunler %}checked{% endif %}>
+        <label class="form-check-label" for="g{{ no }}">{{ ad }}</label></div>
+      {% endfor %}
+    </div>
+    <div class="col-md-6"><label class="form-label">Araç deposu</label>
+      <select name="depo_id" class="form-select">
+        <option value="">— (parça kullanımı stoktan düşmez)</option>
+        <option value="yeni">+ Bu teknisyen için yeni araç deposu aç</option>
+        {% for d in depolar %}<option value="{{ d.id }}" {% if t.depo_id == d.id %}selected{% endif %}>{{ d.ad }} ({{ 'araç' if d.tur == 'arac' else 'merkez' }})</option>{% endfor %}
+      </select>
+      <div class="form-text">Teknisyenin mobilde işaretlediği parçalar bu depodan düşülür.</div>
+    </div>
+    <div class="col-md-6 d-flex align-items-end">
+      <div class="form-check"><input class="form-check-input" type="checkbox" name="aktif" value="1" id="aktif" {% if t.aktif %}checked{% endif %}>
+        <label class="form-check-label" for="aktif">Aktif (pasif teknisyen planlanamaz ve mobil oturumu kapatılır)</label></div>
+    </div>
+
+    <div class="col-12"><hr class="my-1"><strong>Yetkinlikler</strong>
+      <div class="form-text mb-2">Gerekli yetkinliği olmayan teknisyen önerilerde sona düşer; atama yapılırsa uyarı verilir.</div>
+      <div class="row g-2">
+      {% for y in yetkinlikler %}
+        <div class="col-md-4"><div class="input-group input-group-sm">
+          <span class="input-group-text flex-fill">{{ y.ad }}</span>
+          <select name="yetkinlik_{{ y.id }}" class="form-select" style="max-width:8rem">
+            <option value="">Yok</option>
+            {% for s, sa in [(1, 'Temel'), (2, 'Orta'), (3, 'Uzman')] %}<option value="{{ s }}" {% if mevcut.get(y.id) == s %}selected{% endif %}>{{ sa }}</option>{% endfor %}
+          </select></div></div>
+      {% else %}
+        <div class="col-12 text-muted small">Yetkinlik tanımlı değil. <a href="{{ url_for('tanimlar') }}">Ayarlar → Yetkinlikler</a></div>
+      {% endfor %}
+      </div>
+    </div>
+
+    <div class="col-12"><hr class="my-1"><strong>Güne başlama noktası</strong>
+      <div class="form-text mb-2">Günün ilk işine yol süresi bu noktadan hesaplanır (ev veya ofis).</div></div>
+    <div class="col-md-6"><label class="form-label">Adres</label><input name="baslangic_adresi" class="form-control" value="{{ t.baslangic_adresi or '' }}"></div>
+    <div class="col-md-3"><label class="form-label">Enlem</label><input name="baslangic_enlem" id="f_enlem" class="form-control" inputmode="decimal" value="{{ t.baslangic_enlem if t.baslangic_enlem is not none else '' }}"></div>
+    <div class="col-md-3"><label class="form-label">Boylam</label><input name="baslangic_boylam" id="f_boylam" class="form-control" inputmode="decimal" value="{{ t.baslangic_boylam if t.baslangic_boylam is not none else '' }}"></div>
+    <div class="col-12"><div id="harita" style="height:260px" class="rounded border"></div></div>
+  </div>
+  <div class="mt-4"><button class="btn btn-primary">Kaydet</button></div>
+</form>
+</div></div>
+</div>
+
+<div class="col-lg-4">
+  {% if t.id %}
+  <div class="card kart" id="izinler">
+    <div class="card-header bg-white"><strong>İzinler ve müsait olmadığı zamanlar</strong></div>
+    <ul class="list-group list-group-flush small">
+      {% for i in izinler %}
+      <li class="list-group-item d-flex align-items-center">
+        <div>{{ i.baslangic|tarih }} – {{ i.bitis|tarih }}<div class="text-muted">{{ i.neden or '' }}</div></div>
+        <form method="post" action="{{ url_for('izin_ekle', tek_id=t.id) }}" class="ms-auto">{{ csrf() }}
+          <button name="sil" value="{{ i.id }}" class="btn btn-sm btn-link text-danger"><i class="bi bi-trash"></i></button></form>
+      </li>
+      {% else %}<li class="list-group-item text-muted">Yaklaşan izin yok.</li>{% endfor %}
+    </ul>
+    <div class="card-body border-top">
+      <form method="post" action="{{ url_for('izin_ekle', tek_id=t.id) }}" class="row g-2">{{ csrf() }}
+        <div class="col-6"><label class="form-label small mb-0">Başlangıç</label><input type="datetime-local" name="baslangic" class="form-control form-control-sm" required></div>
+        <div class="col-6"><label class="form-label small mb-0">Bitiş</label><input type="datetime-local" name="bitis" class="form-control form-control-sm" required></div>
+        <div class="col-8"><input name="neden" class="form-control form-control-sm" placeholder="Neden (yıllık izin, eğitim…)"></div>
+        <div class="col-4"><button class="btn btn-sm btn-outline-primary w-100">Ekle</button></div>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+</div>
+</div>
+{% endblock %}
+{% block js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+  const en = document.getElementById('f_enlem'), bo = document.getElementById('f_boylam');
+  const a = parseFloat((en.value || '').replace(',', '.')), b = parseFloat((bo.value || '').replace(',', '.'));
+  const merkez = isNaN(a) ? [39.0, 35.0] : [a, b];
+  const h = L.map('harita').setView(merkez, isNaN(a) ? 6 : 14);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(h);
+  let isaret = isNaN(a) ? null : L.marker(merkez).addTo(h);
+  h.on('click', (e) => {
+    en.value = e.latlng.lat.toFixed(6); bo.value = e.latlng.lng.toFixed(6);
+    if (isaret) isaret.setLatLng(e.latlng); else isaret = L.marker(e.latlng).addTo(h);
+  });
+})();
+</script>
+{% endblock %}

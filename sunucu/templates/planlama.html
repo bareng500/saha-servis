@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Planlama · Saha Servis{% endblock %}
+{% block head %}
+<style>
+  .pano-sar { overflow-x:auto; }
+  .pano { position:relative; }
+  .pano-satir { display:flex; border-bottom:1px solid #e3e6ea; min-height:64px; }
+  .pano-ad { position:sticky; left:0; z-index:3; width:180px; min-width:180px; background:#fff; border-right:1px solid #dee2e6; padding:.4rem .6rem; font-size:.85rem; }
+  .pano-ad small { display:block; color:#6c757d; font-size:.72rem; line-height:1.2; }
+  .zaman-cizgisi { position:relative; flex:none; background-color:#fff; }
+  .zaman-cizgisi.uzerinde { background-color:#e7f1ff; }
+  .saat-basligi { display:flex; position:sticky; top:0; z-index:4; background:#f8f9fa; border-bottom:1px solid #dee2e6; }
+  .saat-basligi .pano-ad { background:#f8f9fa; font-weight:600; }
+  .saat-hucre { flex:none; font-size:.72rem; color:#6c757d; border-left:1px solid #dee2e6; padding-left:3px; }
+  .mesai-disi { position:absolute; top:0; bottom:0; background:repeating-linear-gradient(45deg,#f1f3f5,#f1f3f5 6px,#e9ecef 6px,#e9ecef 12px); }
+  .izin { position:absolute; top:0; bottom:0; background:repeating-linear-gradient(45deg,#fff3cd,#fff3cd 6px,#ffe69c 6px,#ffe69c 12px); font-size:.7rem; padding:2px 4px; overflow:hidden; color:#664d03; }
+  .blok { position:absolute; top:6px; bottom:6px; border-radius:6px; padding:2px 6px; font-size:.72rem; color:#fff; overflow:hidden; cursor:pointer; box-shadow:0 1px 2px rgba(0,0,0,.25); white-space:nowrap; z-index:2; }
+  .blok[draggable=true] { cursor:grab; }
+  .blok b { display:block; }
+  .blok.planlandi { opacity:.92; }
+  .blok.yolda { background-image:repeating-linear-gradient(135deg, rgba(255,255,255,.25) 0 6px, transparent 6px 12px); }
+  .blok.tamamlandi { opacity:.55; }
+  .simdi-cizgisi { position:absolute; top:0; bottom:0; width:2px; background:#dc3545; z-index:5; pointer-events:none; }
+  .bekleyen { cursor:grab; border-left:4px solid #adb5bd; }
+  .bekleyen.acil { border-left-color:#dc3545; } .bekleyen.yuksek { border-left-color:#fd7e14; }
+  .bekleyen.normal { border-left-color:#0d6efd; } .bekleyen.dusuk { border-left-color:#6c757d; }
+  #bekleyenler { max-height: calc(100vh - 230px); overflow-y:auto; }
+</style>
+{% endblock %}
+{% block icerik %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  <h1 class="h4 mb-0 me-3">Planlama panosu</h1>
+  <div class="btn-group btn-group-sm">
+    <button class="btn btn-outline-secondary" id="onceki"><i class="bi bi-chevron-left"></i></button>
+    <button class="btn btn-outline-secondary" id="bugun">Bugün</button>
+    <button class="btn btn-outline-secondary" id="sonraki"><i class="bi bi-chevron-right"></i></button>
+  </div>
+  <input type="date" id="tarih" class="form-control form-control-sm" style="width:auto" value="{{ gun }}">
+  <span id="gun-adi" class="text-muted small"></span>
+  <div class="ms-auto small text-muted">Bekleyen işi bir teknisyenin satırına sürükleyin. Planlanmış randevuyu sürükleyerek taşıyın.</div>
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-3 col-lg-4">
+    <div class="card kart">
+      <div class="card-header bg-white d-flex align-items-center">
+        <strong>Planlanmamış iş emirleri</strong><span class="badge text-bg-warning ms-2" id="bekleyen-adet">0</span>
+      </div>
+      <div class="p-2 border-bottom"><input class="form-control form-control-sm" id="bekleyen-ara" placeholder="Ara: no, müşteri, özet"></div>
+      <div id="bekleyenler" class="p-2"></div>
+    </div>
+  </div>
+  <div class="col-xl-9 col-lg-8">
+    <div class="card kart">
+      <div class="pano-sar"><div class="pano" id="pano"></div></div>
+    </div>
+    <div class="small text-muted mt-2">
+      <span class="badge text-bg-info">Planlandı</span> <span class="badge text-bg-warning">Yolda</span>
+      <span class="badge text-bg-primary">İşte</span> <span class="badge text-bg-success">Tamamlandı</span>
+      · Bloğun rengi teknisyenin rengidir, sol kenar çizgisi durumu gösterir. Taralı alanlar mesai dışı, sarı alanlar izindir.
+    </div>
+  </div>
+</div>
+
+<!-- Öneri penceresi -->
+<div class="modal fade" id="oneriModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title">Uygun teknisyen önerileri</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <div class="d-flex gap-2 align-items-center mb-2">
+        <span id="oneri-is" class="fw-semibold"></span>
+        <input type="date" class="form-control form-control-sm ms-auto" style="width:auto" id="oneri-tarih">
+      </div>
+      <div id="oneri-liste"></div>
+      <div class="form-text">Sıralama: yetkinliği uyan → SLA'ya yetişen → en erken başlayabilen → en yakın. Yol süresi kuş uçuşu mesafeden tahmin edilir.</div>
+    </div>
+  </div></div>
+</div>
+
+<!-- Randevu penceresi -->
+<div class="modal fade" id="randevuModal" tabindex="-1">
+  <div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="rm-baslik"></h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body" id="rm-govde"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline-danger me-auto" id="rm-iptal">Randevuyu iptal et</button>
+      <a class="btn btn-primary" id="rm-detay" target="_blank">İş emrini aç</a>
+    </div>
+  </div></div>
+</div>
+
+<div class="toast-container position-fixed bottom-0 end-0 p-3" id="bildirimler"></div>
+{% endblock %}
+{% block js %}
+<script>
+  window.PLANLAMA = {
+    veri: "{{ url_for('planlama_veri') }}",
+    ekle: "{{ url_for('planlama_randevu_ekle') }}",
+    tasi: "{{ url_for('planlama_randevu_tasi', randevu_id=0) }}",
+    iptal: "{{ url_for('planlama_randevu_iptal', randevu_id=0) }}",
+    oner: "{{ url_for('planlama_oner', ie_id=0) }}",
+    detay: "{{ url_for('is_emri_detay', ie_id=0) }}",
+    gun: "{{ gun }}"
+  };
+</script>
+<script src="{{ url_for('static', filename='planlama.js') }}"></script>
+{% endblock %}

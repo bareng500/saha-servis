@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "_makro.html" import csrf %}
+{% block head %}{% if alanlar|selectattr('ad', 'equalto', 'enlem')|list %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endif %}{% endblock %}
+{% block icerik %}
+<div class="d-flex align-items-center mb-3">
+  <h1 class="h4 mb-0">{{ baslik }}</h1>
+  {% if geri %}<a href="{{ geri }}" class="btn btn-sm btn-outline-secondary ms-auto">Geri</a>{% endif %}
+</div>
+{% if aciklama %}<p class="text-muted small">{{ aciklama }}</p>{% endif %}
+<div class="card kart"><div class="card-body">
+<form method="post">{{ csrf() }}
+  <div class="row g-3">
+  {% for a in alanlar %}
+    {% set deger = kayit.get(a.ad) %}
+    <div class="col-md-{{ a.gen or 6 }}">
+      {% if a.tur == 'checkbox' %}
+        <div class="form-check mt-4">
+          <input class="form-check-input" type="checkbox" name="{{ a.ad }}" id="f_{{ a.ad }}" value="1" {% if deger %}checked{% endif %}>
+          <label class="form-check-label" for="f_{{ a.ad }}">{{ a.etiket }}</label>
+        </div>
+      {% else %}
+        <label class="form-label" for="f_{{ a.ad }}">{{ a.etiket }}{% if a.zorunlu %} <span class="text-danger">*</span>{% endif %}</label>
+        {% if a.tur == 'textarea' %}
+          <textarea class="form-control" name="{{ a.ad }}" id="f_{{ a.ad }}" rows="3" {% if a.zorunlu %}required{% endif %}>{{ deger or '' }}</textarea>
+        {% elif a.tur == 'select' %}
+          <select class="form-select" name="{{ a.ad }}" id="f_{{ a.ad }}" {% if a.zorunlu %}required{% endif %}>
+            {% if not a.zorunlu %}<option value="">—</option>{% endif %}
+            {% for k, v in a.secenekler %}<option value="{{ k }}" {% if deger is not none and k == deger|string %}selected{% endif %}>{{ v }}</option>{% endfor %}
+          </select>
+        {% else %}
+          <input class="form-control" type="{{ 'text' if a.tur == 'number' else (a.tur or 'text') }}" {% if a.tur == 'number' %}inputmode="decimal"{% endif %}
+                 name="{{ a.ad }}" id="f_{{ a.ad }}" value="{{ deger if deger is not none else '' }}" {% if a.zorunlu %}required{% endif %}>
+        {% endif %}
+        {% if a.yardim %}<div class="form-text">{{ a.yardim }}</div>{% endif %}
+      {% endif %}
+    </div>
+  {% endfor %}
+  {% if alanlar|selectattr('ad', 'equalto', 'enlem')|list %}
+    <div class="col-12">
+      <div id="harita" style="height:320px" class="rounded border"></div>
+      <div class="form-text">Haritaya tıklayınca enlem ve boylam alanları dolar.</div>
+    </div>
+  {% endif %}
+  </div>
+  <div class="mt-4"><button class="btn btn-primary">Kaydet</button></div>
+</form>
+</div></div>
+{% endblock %}
+{% block js %}
+{% if alanlar|selectattr('ad', 'equalto', 'enlem')|list %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+  const en = document.getElementById('f_enlem'), bo = document.getElementById('f_boylam');
+  const varsa = parseFloat((en.value || '').replace(',', '.')), varsb = parseFloat((bo.value || '').replace(',', '.'));
+  const merkez = isNaN(varsa) ? [39.0, 35.0] : [varsa, varsb];
+  const h = L.map('harita').setView(merkez, isNaN(varsa) ? 6 : 15);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(h);
+  let isaret = isNaN(varsa) ? null : L.marker(merkez).addTo(h);
+  h.on('click', function (e) {
+    en.value = e.latlng.lat.toFixed(6); bo.value = e.latlng.lng.toFixed(6);
+    if (isaret) isaret.setLatLng(e.latlng); else isaret = L.marker(e.latlng).addTo(h);
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

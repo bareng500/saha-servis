@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block icerik %}
+<div class="d-flex align-items-center mb-3">
+  <h1 class="h4 mb-0">Müşteriler</h1>
+  <form class="ms-4"><input name="ara" value="{{ ara }}" class="form-control form-control-sm" placeholder="Ad, VKN veya şehir"></form>
+  <a href="{{ url_for('musteri_form') }}" class="btn btn-primary btn-sm ms-auto"><i class="bi bi-plus-lg"></i> Yeni müşteri</a>
+</div>
+<div class="card kart"><div class="table-responsive">
+<table class="table table-sm table-hover mb-0">
+  <thead class="table-light"><tr><th>Ad</th><th>Yetkili</th><th>Telefon</th><th>Şehir</th><th class="num">Varlık</th><th class="num">Açık iş</th><th>Konum</th></tr></thead>
+  <tbody>
+  {% for m in liste %}
+    <tr>
+      <td><a href="{{ url_for('musteri_detay', musteri_id=m.id) }}">{{ m.ad }}</a>{% if m.harici_id %} <span class="small text-muted mono">{{ m.harici_id }}</span>{% endif %}</td>
+      <td>{{ m.yetkili or '' }}</td><td>{{ m.telefon or '' }}</td><td>{{ m.sehir or '' }}</td>
+      <td class="num">{{ m.varlik_adet }}</td><td class="num">{{ m.acik_is }}</td>
+      <td>{% if m.enlem is not none %}<i class="bi bi-geo-alt-fill text-success"></i>{% else %}<i class="bi bi-geo-alt text-muted" title="Konum yok: yol süresi hesaplanamaz"></i>{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="text-muted p-3">Kayıt yok.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div></div>
+{% endblock %}

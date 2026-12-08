@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block icerik %}
+<div class="d-flex align-items-center mb-3">
+  <h1 class="h4 mb-0">Teknisyenler</h1>
+  <a href="{{ url_for('teknisyen_form') }}" class="btn btn-primary btn-sm ms-auto"><i class="bi bi-plus-lg"></i> Yeni teknisyen</a>
+</div>
+<div class="card kart"><div class="table-responsive">
+<table class="table table-sm table-hover mb-0">
+  <thead class="table-light"><tr><th>Ad</th><th>Kullanıcı adı</th><th>Telefon</th><th>Mesai</th><th>Çalışma günleri</th><th>Yetkinlikler (seviye)</th><th>Araç deposu</th><th>Son konum</th></tr></thead>
+  <tbody>
+  {% for t in liste %}
+    <tr class="{% if not t.aktif %}text-muted{% endif %}">
+      <td><span class="renk-nokta" style="background:{{ t.renk }}"></span> <a href="{{ url_for('teknisyen_form', tek_id=t.id) }}">{{ t.ad }}</a>{% if not t.aktif %} <span class="badge text-bg-secondary">Pasif</span>{% endif %}</td>
+      <td class="mono">{{ t.kullanici_adi }}</td><td>{{ t.telefon or '' }}</td>
+      <td>{{ t.mesai_baslangic }}–{{ t.mesai_bitis }}</td>
+      <td class="small">{% for gn in t.calisma_gunleri.split(',') if gn %}{{ GUNLER[gn|int] }} {% endfor %}</td>
+      <td class="small">{{ t.yetkinlikler or '—' }}</td>
+      <td class="small">{{ t.depo or '—' }}</td>
+      <td class="small text-muted">{{ t.son_konum_zamani|tarih }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8" class="text-muted p-3">Henüz teknisyen yok.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div></div>
+<p class="small text-muted mt-2">Teknisyenler mobil uygulamaya buradaki kullanıcı adı ve şifreyle giriş yapar. Web paneline giriş yapamazlar.</p>
+{% endblock %}

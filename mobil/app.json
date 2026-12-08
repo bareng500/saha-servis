@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Saha Servis",
+    "slug": "saha-servis",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.ornek.sahaservis",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "İşe giderken ve işe başlarken konumunuz planlama ekibiyle paylaşılır.",
+        "NSCameraUsageDescription": "İş emrine fotoğraf eklemek için kamera kullanılır.",
+        "NSPhotoLibraryUsageDescription": "İş emrine galeriden fotoğraf eklemek için kullanılır.",
+        "NSAppTransportSecurity": { "NSAllowsArbitraryLoads": true }
+      }
+    },
+    "android": {
+      "package": "com.ornek.sahaservis",
+      "permissions": ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "CAMERA"],
+      "usesCleartextTraffic": true
+    },
+    "plugins": [
+      ["expo-location", { "locationWhenInUsePermission": "İşe giderken ve işe başlarken konumunuz planlama ekibiyle paylaşılır." }],
+      ["expo-image-picker", { "cameraPermission": "İş emrine fotoğraf eklemek için kamera kullanılır." }]
+    ]
+  }
+}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_makro.html" import csrf %}
+{% block icerik %}
+<div class="d-flex align-items-center mb-3">
+  <h1 class="h4 mb-0">{{ o.ad or 'Yeni olay türü' }}</h1>
+  <a href="{{ url_for('tanimlar') }}" class="btn btn-sm btn-outline-secondary ms-auto">Geri</a>
+</div>
+<div class="card kart"><div class="card-body">
+<form method="post">{{ csrf() }}
+  <div class="row g-3">
+    <div class="col-md-6"><label class="form-label">Ad <span class="text-danger">*</span></label><input name="ad" class="form-control" value="{{ o.ad or '' }}" required></div>
+    <div class="col-md-3"><label class="form-label">Tahmini süre (dk)</label><input name="tahmini_sure_dk" type="number" min="5" step="5" class="form-control" value="{{ o.tahmini_sure_dk }}"></div>
+    <div class="col-md-3"><label class="form-label">Gerekli yetkinlik</label>
+      <select name="yetkinlik_id" class="form-select"><option value="">—</option>
+        {% for y in yetkinlikler %}<option value="{{ y.id }}" {% if o.yetkinlik_id == y.id %}selected{% endif %}>{{ y.ad }}</option>{% endfor %}</select></div>
+    <div class="col-12"><label class="form-label">Açıklama</label><input name="aciklama" class="form-control" value="{{ o.aciklama or '' }}"></div>
+    <div class="col-md-6"><label class="form-label">Görevler (her satıra bir görev)</label>
+      <textarea name="gorevler" class="form-control" rows="10" placeholder="Cihazın genel kontrolü&#10;Filtre temizliği&#10;Basınç ölçümü&#10;Müşteriye bilgi verilmesi">{{ gorevler }}</textarea>
+      <div class="form-text">Görevler iş emri açılırken kopyalanır. Sonradan yapılan değişiklik açık iş emirlerini etkilemez.</div></div>
+    <div class="col-md-6"><label class="form-label">Tahmini parça ve hizmetler</label>
+      <div id="urun-satirlari">
+        {% for ou in olay_urunleri %}
+        <div class="d-flex gap-2 mb-2">
+          <select name="urun_id" class="form-select form-select-sm"><option value="">—</option>
+            {% for u in urunler %}<option value="{{ u.id }}" {% if u.id == ou.urun_id %}selected{% endif %}>{{ u.kod }} · {{ u.ad }}</option>{% endfor %}</select>
+          <input name="urun_miktar" value="{{ ou.miktar|miktar }}" class="form-control form-control-sm" style="width:6rem">
+        </div>
+        {% endfor %}
+        {% for _ in range(4) %}
+        <div class="d-flex gap-2 mb-2">
+          <select name="urun_id" class="form-select form-select-sm"><option value="">—</option>
+            {% for u in urunler %}<option value="{{ u.id }}">{{ u.kod }} · {{ u.ad }}</option>{% endfor %}</select>
+          <input name="urun_miktar" value="1" class="form-control form-control-sm" style="width:6rem">
+        </div>
+        {% endfor %}
+      </div>
+      <div class="form-text">Boş bırakılan satırlar yok sayılır. Daha fazla satır için kaydedip tekrar açın.</div>
+    </div>
+    <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="aktif" value="1" id="aktif" {% if o.aktif %}checked{% endif %}>
+      <label class="form-check-label" for="aktif">Aktif</label></div></div>
+  </div>
+  <div class="mt-4"><button class="btn btn-primary">Kaydet</button></div>
+</form>
+</div></div>
+{% endblock %}

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>Servis Formu {{ ie.no }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { font-size: 13px; }
+    .sayfa { max-width: 800px; margin: 24px auto; }
+    .num { text-align: right; white-space: nowrap; }
+    @media print { .yazdir-gizle { display: none; } .sayfa { margin: 0; } }
+  </style>
+</head>
+<body>
+<div class="sayfa">
+  <div class="d-flex align-items-start mb-3">
+    <div><h1 class="h4 mb-0">SERVİS FORMU</h1><div class="text-muted">{{ ie.no }}</div></div>
+    <button class="btn btn-sm btn-primary ms-auto yazdir-gizle" onclick="window.print()">Yazdır</button>
+  </div>
+  <table class="table table-sm table-bordered">
+    <tr><th style="width:22%">Müşteri</th><td>{{ ie.musteri }}{% if ie.vkn_tckn %} · VKN/TCKN {{ ie.vkn_tckn }}{% endif %}</td></tr>
+    <tr><th>Adres</th><td>{{ ie.adres or ie.musteri_adres or '' }}</td></tr>
+    {% if ie.varlik %}<tr><th>Cihaz</th><td>{{ ie.varlik }} {{ ie.marka_model or '' }}{% if ie.seri_no %} · S/N {{ ie.seri_no }}{% endif %}</td></tr>{% endif %}
+    <tr><th>Talep</th><td>{{ ie.ozet }}{% if ie.aciklama %}<div class="text-muted" style="white-space:pre-wrap">{{ ie.aciklama }}</div>{% endif %}</td></tr>
+    <tr><th>Ziyaret</th><td>
+      {% for r in randevular %}{{ r.teknisyen }}: {{ (r.ise_baslama or r.baslangic)|tarih }} – {{ (r.bitirme or r.bitis)|saat }}<br>{% else %}—{% endfor %}
+    </td></tr>
+  </table>
+
+  <h2 class="h6 mt-3">Yapılan işlemler</h2>
+  <ul class="mb-3">
+    {% for gr in gorevler %}<li>{{ '☑' if gr.tamamlandi else '☐' }} {{ gr.ad }}{% if gr.sonuc %} — {{ gr.sonuc }}{% endif %}</li>
+    {% else %}<li class="text-muted">—</li>{% endfor %}
+  </ul>
+
+  <h2 class="h6">Kullanılan parça ve hizmetler</h2>
+  <table class="table table-sm table-bordered">
+    <thead><tr><th>Kod</th><th>Açıklama</th><th class="num">Miktar</th><th class="num">Birim fiyat</th><th class="num">Tutar</th></tr></thead>
+    <tbody>
+    {% for u in urunler %}
+      <tr><td>{{ u.kod }}</td><td>{{ u.ad }}</td><td class="num">{{ u.miktar|miktar }} {{ u.birim }}</td>
+          <td class="num">{{ u.birim_fiyat|para }}</td><td class="num">{{ (u.miktar * u.birim_fiyat)|para }}</td></tr>
+    {% else %}<tr><td colspan="5" class="text-muted">—</td></tr>{% endfor %}
+    </tbody>
+    <tfoot>
+      <tr><th colspan="4" class="num">Ara toplam</th><td class="num">{{ tutar.ara_toplam|para }} {{ PB }}</td></tr>
+      <tr><th colspan="4" class="num">KDV ({{ kdv_orani }})</th><td class="num">{{ tutar.kdv|para }} {{ PB }}</td></tr>
+      <tr><th colspan="4" class="num">Toplam</th><td class="num fw-bold">{{ tutar.toplam|para }} {{ PB }}</td></tr>
+    </tfoot>
+  </table>
+
+  {% if ie.kapanis_notu %}<p><strong>Not:</strong> {{ ie.kapanis_notu }}</p>{% endif %}
+
+  <div class="row mt-4">
+    <div class="col-6">
+      <div class="fw-semibold">Müşteri onayı</div>
+      {% if ie.imza_svg %}
+        <svg viewBox="0 0 1000 400" style="width:100%;max-height:120px"><path d="{{ ie.imza_svg }}" fill="none" stroke="#111" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div>{{ ie.imza_adi }} · {{ ie.imza_zamani|tarih }}</div>
+      {% else %}<div style="height:90px" class="border-bottom"></div><div class="text-muted">Ad soyad / imza</div>{% endif %}
+    </div>
+    <div class="col-6 text-end">
+      <div class="fw-semibold">Servis</div>
+      <div style="height:90px"></div>
+      <div class="text-muted">{{ randevular|map(attribute='teknisyen')|unique|join(', ') }}</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

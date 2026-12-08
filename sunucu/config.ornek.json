@@ -1,0 +1,14 @@
+{
+  "veritabani": "saha_servis.db",
+  "yukleme_klasoru": "yuklemeler",
+  "gizli_anahtar": "buraya-uzun-rastgele-bir-deger-yazin",
+  "ilk_yonetici_sifresi": "admin",
+  "dinle_adres": "0.0.0.0",
+  "port": 5000,
+  "zamanlayici_saniye": 300,
+  "anlasma_on_gun": 7,
+  "mobil_oturum_gun": 30,
+  "sla_saat": { "acil": 4, "yuksek": 24, "normal": 72, "dusuk": 168 },
+  "para_birimi": "TL",
+  "kdv_orani": 20
+}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_makro.html" import csrf, oncelik %}
+{% block icerik %}
+<div class="d-flex align-items-center gap-2 mb-3">
+  <h1 class="h4 mb-0">Bakım anlaşmaları</h1>
+  <div class="ms-auto d-flex gap-2">
+    <form method="post" action="{{ url_for('anlasma_isle') }}">{{ csrf() }}
+      <button class="btn btn-sm btn-outline-secondary" title="Normalde zamanlayıcı bunu otomatik yapar">Zamanı gelenleri şimdi işle</button></form>
+    <a href="{{ url_for('anlasma_form') }}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Yeni anlaşma</a>
+  </div>
+</div>
+<p class="small text-muted">Her anlaşma, sonraki bakım tarihine {{ on_gun }} gün kala otomatik iş emri açar ve tarihi periyot kadar ileri alır.</p>
+<div class="card kart"><div class="table-responsive">
+<table class="table table-sm table-hover mb-0">
+  <thead class="table-light"><tr><th>Anlaşma</th><th>Müşteri / varlık</th><th>İş</th><th>Öncelik</th><th class="num">Periyot</th><th>Geçerlilik</th><th>Sonraki</th><th class="num">Açılan iş</th><th></th></tr></thead>
+  <tbody>
+  {% for a in liste %}
+    <tr class="{% if not a.aktif %}text-muted{% endif %}">
+      <td><a href="{{ url_for('anlasma_form', anlasma_id=a.id) }}">{{ a.ad }}</a></td>
+      <td>{{ a.musteri }}{% if a.varlik %}<div class="small text-muted">{{ a.varlik }}</div>{% endif %}</td>
+      <td>{{ a.olay_turu }}</td><td>{{ oncelik(a.oncelik) }}</td>
+      <td class="num">{{ a.periyot_gun }} gün</td>
+      <td class="small">{{ a.baslangic|tarih }} – {{ a.bitis|tarih or 'süresiz' }}</td>
+      <td>{{ a.sonraki_tarih|tarih }}</td>
+      <td class="num"><a href="{{ url_for('is_emirleri', durum='tumu', ara='ANL-' ~ a.id ~ '-') }}">{{ a.is_adet }}</a></td>
+      <td>{% if not a.aktif %}<span class="badge text-bg-secondary">Pasif</span>{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="9" class="text-muted p-3">Anlaşma yok.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div></div>
+{% endblock %}

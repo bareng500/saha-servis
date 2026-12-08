@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "_makro.html" import ie_rozet, oncelik %}
+{% block icerik %}
+<div class="d-flex align-items-center gap-2 mb-3">
+  <h1 class="h4 mb-0">{{ m.ad }}</h1>
+  <div class="ms-auto d-flex gap-2">
+    <a href="{{ url_for('musteri_form', musteri_id=m.id) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i> Düzenle</a>
+    <a href="{{ url_for('is_emri_yeni', musteri_id=m.id) }}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> İş emri aç</a>
+  </div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card kart mb-3"><div class="card-body small">
+      <dl class="row mb-0">
+        <dt class="col-4">VKN/TCKN</dt><dd class="col-8">{{ m.vkn_tckn or '—' }}</dd>
+        <dt class="col-4">Yetkili</dt><dd class="col-8">{{ m.yetkili or '—' }}</dd>
+        <dt class="col-4">Telefon</dt><dd class="col-8">{{ m.telefon or '—' }}</dd>
+        <dt class="col-4">E-posta</dt><dd class="col-8">{{ m.eposta or '—' }}</dd>
+        <dt class="col-4">Adres</dt><dd class="col-8">{{ m.adres or '—' }} {{ m.sehir or '' }}</dd>
+        <dt class="col-4">Konum</dt><dd class="col-8">{% if m.enlem is not none %}{{ m.enlem }}, {{ m.boylam }}{% else %}<span class="text-warning">Tanımsız</span>{% endif %}</dd>
+        {% if m.harici_id %}<dt class="col-4">Harici kod</dt><dd class="col-8 mono">{{ m.harici_id }}</dd>{% endif %}
+      </dl>
+      {% if m.notlar %}<hr><div style="white-space:pre-wrap">{{ m.notlar }}</div>{% endif %}
+    </div></div>
+
+    <div class="card kart mb-3">
+      <div class="card-header bg-white d-flex"><strong>Varlıklar</strong>
+        <a class="ms-auto small" href="{{ url_for('varlik_form', musteri_id=m.id) }}">+ Ekle</a></div>
+      <ul class="list-group list-group-flush small">
+        {% for v in varliklar %}
+        <li class="list-group-item d-flex">
+          <div><a href="{{ url_for('varlik_detay', varlik_id=v.id) }}">{{ v.ad }}</a>
+            <div class="text-muted">{{ v.marka_model or '' }}{% if v.seri_no %} · S/N {{ v.seri_no }}{% endif %}</div>
+            {% if v.garanti_bitis %}<div class="{% if v.garanti_bitis < bugun %}text-muted{% else %}text-success{% endif %}">Garanti: {{ v.garanti_bitis|tarih }}</div>{% endif %}</div>
+          <span class="ms-auto text-muted">{{ v.is_adet }} iş</span>
+        </li>
+        {% else %}<li class="list-group-item text-muted">Varlık yok.</li>{% endfor %}
+      </ul>
+    </div>
+
+    <div class="card kart">
+      <div class="card-header bg-white d-flex"><strong>Bakım anlaşmaları</strong>
+        <a class="ms-auto small" href="{{ url_for('anlasma_form', musteri_id=m.id) }}">+ Ekle</a></div>
+      <ul class="list-group list-group-flush small">
+        {% for a in anlasmalar %}
+        <li class="list-group-item"><a href="{{ url_for('anlasma_form', anlasma_id=a.id) }}">{{ a.ad }}</a>
+          <div class="text-muted">{{ a.olay_turu }} · her {{ a.periyot_gun }} gün · sonraki {{ a.sonraki_tarih|tarih }}{% if not a.aktif %} · pasif{% endif %}</div></li>
+        {% else %}<li class="list-group-item text-muted">Anlaşma yok.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card kart">
+      <div class="card-header bg-white"><strong>İş emirleri</strong></div>
+      <div class="table-responsive"><table class="table table-sm table-hover mb-0">
+        <thead><tr><th>No</th><th>Özet</th><th>Varlık</th><th>Öncelik</th><th>Durum</th><th>Açılış</th></tr></thead>
+        <tbody>
+        {% for i in isler %}
+          <tr><td class="mono"><a href="{{ url_for('is_emri_detay', ie_id=i.id) }}">{{ i.no }}</a></td><td>{{ i.ozet }}</td>
+              <td class="small">{{ i.varlik or '' }}</td><td>{{ oncelik(i.oncelik) }}</td><td>{{ ie_rozet(i.durum) }}</td>
+              <td class="small">{{ i.olusturma|tarih }}</td></tr>
+        {% else %}<tr><td colspan="6" class="text-muted p-3">İş emri yok.</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,29 @@
+# Sunucu
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+sunucu/config.json
+sunucu/yuklemeler/
+
+# Mobil
+node_modules/
+.expo/
+dist/
+web-build/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+ios/
+android/
+
+# Editör
+.idea/
+.vscode/
+.DS_Store
