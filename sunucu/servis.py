@@ -89,6 +89,20 @@ def saat_coz(gun: date, saat: str) -> datetime:
     return datetime(gun.year, gun.month, gun.day, s, d)
 
 
+def saat_normalle(deger, alan: str = "Saat") -> str:
+    """'8:00', '08:00' veya '08:00:00' değerini 'SS:DD' biçimine çevirir; geçersizse KuralHatasi.
+
+    Mesai saatleri bu biçimde saklanmalıdır: saat_coz() planlamada bunları ayrıştırır ve
+    metin karşılaştırması ('08:00' < '18:00') yalnızca iki haneli saatlerde doğru sonuç verir.
+    """
+    for bicim in ("%H:%M", "%H:%M:%S"):
+        try:
+            return datetime.strptime(str(deger).strip(), bicim).strftime("%H:%M")
+        except ValueError:
+            continue
+    raise KuralHatasi(f"{alan} SS:DD biçiminde olmalıdır (ör. 08:30)")
+
+
 def istemci_zamani(deger) -> str:
     """Mobilden gelen işlem zamanı (çevrimdışı kuyrukta beklemiş olabilir).
     Geçersizse, gelecekteyse veya bir haftadan eskiyse sunucu saati kullanılır."""

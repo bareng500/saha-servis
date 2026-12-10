@@ -749,7 +749,8 @@ def teknisyen_form(tek_id=None):
         if sifre and len(sifre) < 8:
             raise KuralHatasi("Şifre en az 8 karakter olmalıdır")
         gunler = ",".join(sorted(f.getlist("calisma_gunleri"))) or "1,2,3,4,5"
-        mb, mbt = f.get("mesai_baslangic") or "08:00", f.get("mesai_bitis") or "18:00"
+        mb = servis.saat_normalle(f.get("mesai_baslangic") or "08:00", "Mesai başlangıcı")
+        mbt = servis.saat_normalle(f.get("mesai_bitis") or "18:00", "Mesai bitişi")
         if mb >= mbt:
             raise KuralHatasi("Mesai bitişi başlangıçtan sonra olmalıdır")
         depo_id = None if f.get("depo_id") == "yeni" else sayi(f.get("depo_id"), tam=True)
