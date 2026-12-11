@@ -79,6 +79,11 @@ function sirayla(fn) {
   return sonuc;
 }
 
+// Bu hata kodlarında işlem düşürülmez; kuyrukta kalıp daha sonra yeniden gönderilir:
+// 0 = ağ yok, 401 = oturum düştü, 502/503/504 = sunucu veya ağ geçidi geçici olarak hizmet veremiyor.
+// Sunucu aynı X-Islem-Id'yi iki kez uygulamadığı için yeniden göndermek güvenlidir.
+const KUYRUKTA_TUT = new Set([0, 401, 502, 503, 504]);
+
 async function kuyruguGonder() {
   let reddedilenVar = false;
   while (durum.kuyruk.length) {
@@ -86,7 +91,7 @@ async function kuyruguGonder() {
     try {
       sunucuRandevusu(await istek(is.yol, { yontem: 'POST', govde: is.govde, islemId: is.id }));
     } catch (e) {
-      if (e.kod === 0 || e.kod === 401) {
+      if (KUYRUKTA_TUT.has(e.kod)) {
         guncelle({ cevrimdisi: e.kod === 0 });
         await yaz('randevular', durum.randevular);
         throw e;
