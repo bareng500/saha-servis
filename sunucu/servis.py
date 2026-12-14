@@ -160,6 +160,13 @@ def sayi(deger, varsayilan=None, tam=False):
     return int(x) if tam else x
 
 
+def sure_dogrula(sure: int) -> int:
+    """Tahmini süre (dk) planlamada randevu bitişini belirler; 1-1440 dışı değerler panoyu bozar."""
+    if sure <= 0 or sure > 24 * 60:
+        raise KuralHatasi("Tahmini süre 1 ile 1440 dakika arasında olmalıdır")
+    return sure
+
+
 # ============================================================ İş emirleri
 
 def is_emri_no_uret(con) -> str:
@@ -204,9 +211,7 @@ def is_emri_olustur(con, veri: dict, kullanici: str, kaynak="web"):
     if oncelik not in ONCELIKLER:
         raise KuralHatasi("Öncelik acil, yuksek, normal veya dusuk olmalıdır")
 
-    sure = sayi(veri.get("tahmini_sure_dk"), tam=True) or (olay["tahmini_sure_dk"] if olay else 60)
-    if sure <= 0 or sure > 24 * 60:
-        raise KuralHatasi("Tahmini süre 1 ile 1440 dakika arasında olmalıdır")
+    sure = sure_dogrula(sayi(veri.get("tahmini_sure_dk"), tam=True) or (olay["tahmini_sure_dk"] if olay else 60))
     yetkinlik_id = sayi(veri.get("yetkinlik_id"), tam=True) or (olay["yetkinlik_id"] if olay else None)
 
     if veri.get("son_tarih"):
@@ -256,7 +261,7 @@ def is_emri_guncelle(con, ie_id, veri: dict, kullanici: str):
         v = con.execute("SELECT musteri_id FROM varliklar WHERE id = ?", (varlik_id,)).fetchone()
         if not v or v["musteri_id"] != ie["musteri_id"]:
             raise KuralHatasi("Seçilen varlık bu müşteriye ait değil")
-    sure = sayi(veri.get("tahmini_sure_dk"), tam=True) or ie["tahmini_sure_dk"]
+    sure = sure_dogrula(sayi(veri.get("tahmini_sure_dk"), tam=True) or ie["tahmini_sure_dk"])
     son_tarih = zaman_yaz(zaman_coz(veri["son_tarih"])) if veri.get("son_tarih") else ie["son_tarih"]
     tercih = zaman_coz(veri["tercih_tarihi"]).date().isoformat() if veri.get("tercih_tarihi") else None
     con.execute(

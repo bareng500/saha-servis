@@ -949,7 +949,7 @@ def olay_turu_form(olay_id=None):
         ad = f.get("ad", "").strip()
         if not ad:
             raise KuralHatasi("Olay türü adı zorunludur")
-        sure_dk = sayi(f.get("tahmini_sure_dk"), tam=True) or 60
+        sure_dk = servis.sure_dogrula(sayi(f.get("tahmini_sure_dk"), tam=True) or 60)
         degerler = (ad, f.get("aciklama"), sure_dk, sayi(f.get("yetkinlik_id"), tam=True), 1 if f.get("aktif") else 0)
         try:
             if o:
