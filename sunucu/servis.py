@@ -264,13 +264,20 @@ def is_emri_guncelle(con, ie_id, veri: dict, kullanici: str):
     sure = sure_dogrula(sayi(veri.get("tahmini_sure_dk"), tam=True) or ie["tahmini_sure_dk"])
     son_tarih = zaman_yaz(zaman_coz(veri["son_tarih"])) if veri.get("son_tarih") else ie["son_tarih"]
     tercih = zaman_coz(veri["tercih_tarihi"]).date().isoformat() if veri.get("tercih_tarihi") else None
+    # Oluşturmadaki gibi: boş adres/konum müşteri kartından alınır (formdaki "Boşsa müşteri ..." ipucu).
+    # Aksi halde konumsuz iş emri yol süresi hesabına giremez, teknisyen de boş adres görür.
+    musteri = con.execute("SELECT adres, enlem, boylam FROM musteriler WHERE id = ?", (ie["musteri_id"],)).fetchone()
+    adres = (veri.get("adres") or "").strip() or musteri["adres"]
+    enlem, boylam = sayi(veri.get("enlem")), sayi(veri.get("boylam"))
+    if enlem is None or boylam is None:
+        enlem, boylam = musteri["enlem"], musteri["boylam"]
     con.execute(
         """UPDATE is_emirleri SET ozet = ?, aciklama = ?, oncelik = ?, tahmini_sure_dk = ?, yetkinlik_id = ?,
                tercih_tarihi = ?, son_tarih = ?, adres = ?, enlem = ?, boylam = ?, varlik_id = ?,
                guncelleme = datetime('now','localtime') WHERE id = ?""",
         ((veri.get("ozet") or ie["ozet"]).strip(), (veri.get("aciklama") or "").strip(), oncelik, sure,
-         sayi(veri.get("yetkinlik_id"), tam=True), tercih, son_tarih, (veri.get("adres") or "").strip(),
-         sayi(veri.get("enlem")), sayi(veri.get("boylam")), varlik_id, ie_id))
+         sayi(veri.get("yetkinlik_id"), tam=True), tercih, son_tarih, adres,
+         enlem, boylam, varlik_id, ie_id))
     con.commit()
     db.gunluk("is_emri_guncelle", "is_emri", ie_id, None, kullanici, con=con)
 
