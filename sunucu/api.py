@@ -363,6 +363,18 @@ def mobil_urunler():
 MUSTERI_ALANLARI = ("ad", "vkn_tckn", "yetkili", "telefon", "eposta", "adres", "sehir", "enlem", "boylam", "notlar")
 
 
+def _koordinat(deger, alan: str, sinir: float):
+    """ERP'den gelen enlem/boylamı web formundaki gibi sayıya çevirir ("41,01" da kabul edilir).
+
+    Ham metin olarak saklanırsa ("41,01") SQLite REAL sütununda metin kalır; bu konum iş emrine
+    kopyalanınca uygun teknisyen önerisindeki mesafe hesabı TypeError ile 500 döndürür.
+    """
+    deger = servis.sayi(deger)
+    if deger is not None and not -sinir <= deger <= sinir:
+        raise KuralHatasi(f"{alan} -{sinir:g} ile {sinir:g} arasında olmalıdır")
+    return deger
+
+
 @api.get("/musteriler")
 @api_anahtari_gerekli
 def musteri_listesi():
@@ -379,7 +391,10 @@ def musteri_kaydet():
     veri = govde()
     if not (veri.get("ad") or "").strip():
         return hata(422, "Müşteri adı zorunludur")
-    degerler = [veri.get(a) for a in MUSTERI_ALANLARI]
+    alanlar = {a: veri.get(a) for a in MUSTERI_ALANLARI}
+    alanlar["enlem"] = _koordinat(veri.get("enlem"), "Enlem", 90)
+    alanlar["boylam"] = _koordinat(veri.get("boylam"), "Boylam", 180)
+    degerler = list(alanlar.values())
     harici = (veri.get("harici_id") or "").strip() or None
     var = db.sorgu("SELECT id FROM musteriler WHERE harici_id = ?", (harici,), tek=True) if harici else None
     if var:
